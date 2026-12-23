@@ -10,7 +10,7 @@
   <a href="LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/License-Apache--2.0-5D6472?style=flat-square"></a>
 </p>
 <p align="center">
-  <a href="https://github.com/ken-0819/GVoice-Air/releases/download/v1.8.0/GVoice-Air-1.8.0.apk"><strong>下载 v1.8.0 APK</strong></a> ·
+  <a href="https://github.com/ken-0819/GVoice-Air/releases/download/v1.9.0/GVoice-Air-1.9.0.apk"><strong>下载 v1.9.0 APK</strong></a> ·
   <a href="https://github.com/ken-0819/GVoice-Air/releases">全部版本</a> ·
   <a href="https://github.com/ken-0819/GVoice-Air/issues">反馈问题</a>
 </p>
@@ -35,7 +35,8 @@
 ### 2. 官方助手拦截替换与可选 Root 系统层模式
 - **免 Root 官方助手拦截**：监听系统官方语音助手弹窗，长按电源键弹出官方助手时自动退掉并瞬间拉起首选 AI，支持 15 秒窗口包名捕捉与 Shizuku `force-stop` 减少闪屏。
 - **Root 模式（可选，支持 Magisk / KernelSU / APatch）**：
-  - UID 0 直接修改系统 `ROLE_ASSISTANT`、`assistant` / `voice_interaction_service` 及各品牌长按电源键配置；
+  - 实时三格诊断仪表条（提权通道 / 电源键策略 / 系统快照）与一键 `su` 自检；
+  - 支持自由选择长按电源键策略（`直唤默认 AI` 或 `仅改默认助理、保留原厂电源键`），UID 0 直接写入 `ROLE_ASSISTANT`、`assistant` / `voice_interaction_service` 及各品牌电源键配置；
   - 可逆冻结 / 恢复本机自带官方语音助手（仅使用 `pm disable-user`，不删包、不触碰底层系统 AI 引擎）；
   - 首次修改前自动备份系统原始键值，支持随时一键无损还原。
 

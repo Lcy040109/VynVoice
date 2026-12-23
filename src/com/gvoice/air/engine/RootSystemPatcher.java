@@ -92,18 +92,21 @@ public final class RootSystemPatcher {
         cmd.append("settings put secure assist_structure_enabled 1 2>/dev/null || true; ");
         cmd.append("settings put secure assist_screenshot_enabled 1 2>/dev/null || true; ");
 
-        // AOSP Android 12–17 标准：长按电源键触发数字助理 (5 = LONG_PRESS_POWER_ASSISTANT)
-        cmd.append("settings put global power_button_long_press 5 2>/dev/null || true; ");
+        boolean patchPowerKey = Prefs.isRootPatchPowerKey(ctx);
+        if (patchPowerKey) {
+            // AOSP Android 12–17 标准：长按电源键触发数字助理 (5 = LONG_PRESS_POWER_ASSISTANT)
+            cmd.append("settings put global power_button_long_press 5 2>/dev/null || true; ");
 
-        // 各主流品牌 ROM 专属长按电源键系统项适配
-        if ("HyperOS".equals(oem.romFamily)) {
-            cmd.append("settings put system long_press_power_key launch_google_search 2>/dev/null || true; ");
-        } else if ("ColorOS".equals(oem.romFamily)) {
-            cmd.append("settings put secure oplus_customize_power_key_long_press 1 2>/dev/null || true; ");
-        } else if ("OriginOS".equals(oem.romFamily) || "FuntouchOS".equals(oem.romFamily)) {
-            cmd.append("settings put secure vivo_power_key_long_press_type 1 2>/dev/null || true; ");
-        } else if ("OneUI".equals(oem.romFamily)) {
-            cmd.append("settings put global function_key_config_longpress_type 0 2>/dev/null || true; ");
+            // 各主流品牌 ROM 专属长按电源键系统项适配
+            if ("HyperOS".equals(oem.romFamily)) {
+                cmd.append("settings put system long_press_power_key launch_google_search 2>/dev/null || true; ");
+            } else if ("ColorOS".equals(oem.romFamily)) {
+                cmd.append("settings put secure oplus_customize_power_key_long_press 1 2>/dev/null || true; ");
+            } else if ("OriginOS".equals(oem.romFamily) || "FuntouchOS".equals(oem.romFamily)) {
+                cmd.append("settings put secure vivo_power_key_long_press_type 1 2>/dev/null || true; ");
+            } else if ("OneUI".equals(oem.romFamily)) {
+                cmd.append("settings put global function_key_config_longpress_type 0 2>/dev/null || true; ");
+            }
         }
 
         cmd.append("echo assist=$(settings get secure assistant); ");
@@ -113,9 +116,12 @@ public final class RootSystemPatcher {
         RootBridge.ExecResult r = RootBridge.execRoot(cmd.toString(), 6000);
         boolean ok = r.ok && (r.stdout.contains(targetPkg) || AssistantSetupHelper.isPackageDefaultAssistant(ctx, targetPkg));
         if (ok) {
-            LogStore.ok("[Root 系统层] 默认助理与电源键已直改为 " + displayName + " (" + r.stdout.replace("\n", " · ") + ")");
+            LogStore.ok("[Root 系统层] 已写入 " + displayName + (patchPowerKey ? " + 长按电源键直唤" : "（保留原厂电源键）")
+                    + " (" + r.stdout.replace("\n", " · ") + ")");
             return new PatchResult(true,
-                    "Root 系统层已直改为 " + displayName + "（已写入默认助理与长按电源键）",
+                    patchPowerKey
+                            ? ("Root 已直改为 " + displayName + "（含长按电源键）")
+                            : ("Root 已直改默认助理为 " + displayName + "（保留原厂电源键）"),
                     r.stdout);
         }
         LogStore.warn("[Root 系统层] 写入未完全命中：" + r.summary());

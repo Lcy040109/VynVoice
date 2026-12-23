@@ -99,9 +99,17 @@ public class MainActivity extends Activity implements LogStore.Listener {
     private final Map<String, TextView> heroAiChips = new HashMap<>();
 
     // 功能页 Root 模式（系统层直改）卡片引用
+    private ImageView rootHeaderIconIv;
+    private View rootHeaderIconBg;
     private GlassUiKit.AppleSwitchView rootModeSwitch;
     private TextView rootBadgeTv;
+    private TextView rootTeleChannelTv;
+    private TextView rootTelePowerTv;
+    private TextView rootTeleBackupTv;
     private LinearLayout rootControlBox;
+    private LinearLayout rootUnrootedBox;
+    private GlassUiKit.PillSegmentView rootPowerKeySeg;
+    private TextView btnRootApplySys;
     private TextView btnRootFreeze;
     private TextView rootStatusTv;
     private boolean rootSwitchBusy = false;
@@ -630,15 +638,15 @@ public class MainActivity extends Activity implements LogStore.Listener {
             LinearLayout badge = new LinearLayout(this);
             badge.setOrientation(LinearLayout.HORIZONTAL);
             badge.setGravity(Gravity.CENTER_VERTICAL);
-            badge.setPadding(dp(10), dp(5), dp(11), dp(5));
+            badge.setPadding(dp(11), dp(5), dp(12), dp(5));
             badge.setBackground(GlassUiKit.makeSoftPillBg(
                     this,
-                    theme.dark ? 0xFF1A1D26 : 0xFFFFFFFF,
-                    theme.dark ? 0x22FFFFFF : 0x1612141A,
+                    GlassUiKit.withAlpha(theme.accent, theme.dark ? 44 : 22),
+                    GlassUiKit.withAlpha(theme.accent, theme.dark ? 96 : 64),
                     20f));
 
             ImageView devIc = new ImageView(this);
-            devIc.setImageDrawable(VectorIcons.of(this, VectorIcons.Icon.PHONE_CHIP, theme.textSecondary, 13.5f));
+            devIc.setImageDrawable(VectorIcons.of(this, VectorIcons.Icon.PHONE_CHIP, theme.accent, 13.5f));
             LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams(dp(13.5f), dp(13.5f));
             icLp.rightMargin = dp(6);
             badge.addView(devIc, icLp);
@@ -646,7 +654,7 @@ public class MainActivity extends Activity implements LogStore.Listener {
             TextView badgeTv = new TextView(this);
             badgeTv.setText(theme.device.badge());
             badgeTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-            badgeTv.setTextColor(theme.textSecondary);
+            badgeTv.setTextColor(theme.accent);
             badgeTv.setTypeface(Typeface.DEFAULT_BOLD);
             badge.addView(badgeTv);
 
@@ -684,6 +692,13 @@ public class MainActivity extends Activity implements LogStore.Listener {
                 VectorIcons.Icon.CIRCLE_SEARCH,
                 "圈选搜索",
                 false, 13.5f, 16.5f);
+        btnCts.iconIv.setImageDrawable(VectorIcons.of(this, VectorIcons.Icon.CIRCLE_SEARCH, theme.accent, 16.5f));
+        btnCts.labelTv.setTextColor(theme.accent);
+        btnCts.container.setBackground(GlassUiKit.makeSoftPillBg(
+                this,
+                GlassUiKit.withAlpha(theme.accent, theme.dark ? 42 : 22),
+                GlassUiKit.withAlpha(theme.accent, theme.dark ? 96 : 66),
+                14f));
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, dp(45), 1f);
         btnCts.container.setOnClickListener(v -> runTestTarget(Prefs.TARGET_CTS));
         btnRow.addView(btnCts.container, clp);
@@ -719,12 +734,12 @@ public class MainActivity extends Activity implements LogStore.Listener {
         heroModelValueBadge.setText(AiTargetCatalog.shortName(initialTarget));
         heroModelValueBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
         heroModelValueBadge.setTypeface(Typeface.DEFAULT_BOLD);
-        heroModelValueBadge.setTextColor(theme.textPrimary);
+        heroModelValueBadge.setTextColor(theme.accent);
         heroModelValueBadge.setPadding(dp(10), dp(3.5f), dp(10), dp(3.5f));
         heroModelValueBadge.setBackground(GlassUiKit.makeSoftPillBg(
                 this,
-                theme.dark ? 0xFF272B37 : 0xFFFFFFFF,
-                theme.dark ? 0x26FFFFFF : 0x1812141A,
+                GlassUiKit.withAlpha(theme.accent, theme.dark ? 44 : 22),
+                GlassUiKit.withAlpha(theme.accent, theme.dark ? 92 : 66),
                 10f));
         modelBar.addView(heroModelValueBadge);
 
@@ -882,73 +897,256 @@ public class MainActivity extends Activity implements LogStore.Listener {
     }
 
     /**
-     * 功能页专属：Root 模式（系统层直改），兼容 Magisk / KernelSU / APatch。
+     * 功能页专属：旗舰级 Root 系统层模式中心（参考 SIM Air 提权架构设计，兼容 Magisk / KernelSU / APatch）。
      */
     private void buildRootModeCard(LinearLayout parent) {
         LinearLayout card = addGlassCard(parent, null, null, null, null);
 
+        // 1. 顶部带矢量盾牌角标的标题行
         LinearLayout headRow = new LinearLayout(this);
         headRow.setOrientation(LinearLayout.HORIZONTAL);
         headRow.setGravity(Gravity.CENTER_VERTICAL);
         card.addView(headRow, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        FrameLayout iconWrap = new FrameLayout(this);
+        rootHeaderIconBg = iconWrap;
+        int iconBoxSz = dp(34);
+        LinearLayout.LayoutParams iwbLp = new LinearLayout.LayoutParams(iconBoxSz, iconBoxSz);
+        iwbLp.rightMargin = dp(10);
+        rootHeaderIconIv = new ImageView(this);
+        FrameLayout.LayoutParams rhiLp = new FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER);
+        iconWrap.addView(rootHeaderIconIv, rhiLp);
+        headRow.addView(iconWrap, iwbLp);
+
+        LinearLayout titleCol = new LinearLayout(this);
+        titleCol.setOrientation(LinearLayout.VERTICAL);
         TextView tvTitle = new TextView(this);
-        tvTitle.setText("Root 模式（系统层直改）");
+        tvTitle.setText("Root 系统层模式");
         tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
         tvTitle.setTypeface(Typeface.DEFAULT_BOLD);
         tvTitle.setTextColor(theme.textPrimary);
-        headRow.addView(tvTitle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        rootBadgeTv = new TextView(this);
-        rootBadgeTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-        rootBadgeTv.setTypeface(Typeface.DEFAULT_BOLD);
-        rootBadgeTv.setPadding(dp(9), dp(3), dp(9), dp(3));
-        headRow.addView(rootBadgeTv);
+        titleCol.addView(tvTitle);
 
         TextView tvSub = new TextView(this);
-        tvSub.setText("UID 0 系统层直改默认数字助理与长按电源键、冻结官方助手、强开无障碍并穿透唤起所选 AI（自动备份，支持一键无损还原）");
-        tvSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        tvSub.setText("UID 0 直改默认助理与电源键 · 自动备份无损还原");
+        tvSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
         tvSub.setTextColor(theme.textSecondary);
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        slp.topMargin = dp(3);
-        slp.bottomMargin = dp(6);
-        card.addView(tvSub, slp);
+        titleCol.addView(tvSub);
+        headRow.addView(titleCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
+        rootBadgeTv = new TextView(this);
+        rootBadgeTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        rootBadgeTv.setTypeface(Typeface.DEFAULT_BOLD);
+        rootBadgeTv.setPadding(dp(9), dp(3.5f), dp(9), dp(3.5f));
+        headRow.addView(rootBadgeTv);
+
+        // 2. SIM Air 风格三格实时诊断仪表条（始终可见，一眼看清通道/策略/备份状态）
+        LinearLayout teleStrip = new LinearLayout(this);
+        teleStrip.setOrientation(LinearLayout.HORIZONTAL);
+        teleStrip.setPadding(dp(8), dp(9), dp(8), dp(9));
+        teleStrip.setBackground(GlassUiKit.makeSoftPillBg(
+                this, theme.insetFill, theme.insetStroke, 14f));
+        LinearLayout.LayoutParams tsLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tsLp.topMargin = dp(11);
+        tsLp.bottomMargin = dp(6);
+        card.addView(teleStrip, tsLp);
+
+        rootTeleChannelTv = addRootTelemetryCell(teleStrip, "提权通道");
+        addVerticalHairline(teleStrip);
+        rootTelePowerTv = addRootTelemetryCell(teleStrip, "电源键策略");
+        addVerticalHairline(teleStrip);
+        rootTeleBackupTv = addRootTelemetryCell(teleStrip, "系统快照");
+
+        // 3. 主开关
         rootModeSwitch = addSwitchRow(card,
-                "启用 Root 系统层模式",
-                "开启后优先使用 su (Magisk / KernelSU / APatch) 直接修改系统配置",
+                "启用 Root 系统层直改",
+                "兼容 Magisk / KernelSU / APatch，关闭时自动无缝回退免 Root / Shizuku",
                 Prefs.isRootModeEnabled(this),
                 this::onRootModeSwitchChanged);
 
+        // 4. 已启用 Root 后的专业系统层工具箱
         rootControlBox = new LinearLayout(this);
         rootControlBox.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams rclp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rclp.topMargin = dp(10);
+        rclp.topMargin = dp(8);
         card.addView(rootControlBox, rclp);
 
+        TextView pwrLbl = new TextView(this);
+        pwrLbl.setText("长按电源键写入策略（自动适配 " + oemProfile.romName + "）");
+        pwrLbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        pwrLbl.setTypeface(Typeface.DEFAULT_BOLD);
+        pwrLbl.setTextColor(theme.textSecondary);
+        LinearLayout.LayoutParams plLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        plLp.bottomMargin = dp(6);
+        rootControlBox.addView(pwrLbl, plLp);
+
+        boolean patchPwr = Prefs.isRootPatchPowerKey(this);
+        rootPowerKeySeg = new GlassUiKit.PillSegmentView(
+                this, theme,
+                new String[]{"直唤默认 AI", "仅改默认助理"},
+                patchPwr ? 0 : 1);
+        rootPowerKeySeg.setOnSelectListener(idx -> {
+            boolean wantPwr = (idx == 0);
+            Prefs.setRootPatchPowerKey(this, wantPwr);
+            LogStore.info("Root 电源键策略设为: " + (wantPwr ? "直唤默认 AI" : "仅改默认助理(保留原厂电源键)"));
+            syncRootModeViews();
+        });
+        LinearLayout.LayoutParams segLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        segLp.bottomMargin = dp(10);
+        rootControlBox.addView(rootPowerKeySeg, segLp);
+
         // 统一 2×2 等宽等高网格（40dp 高 · 1:1 等宽 · 8dp 间距）
-        TextView btnApplySys = makeGridActionButton("直改助理与电源键", true);
-        btnApplySys.setOnClickListener(v -> runRootApplyAssistantAndPowerKey());
+        btnRootApplySys = makeGridActionButton("写入助理与电源键", true);
+        btnRootApplySys.setOnClickListener(v -> runRootApplyAssistantAndPowerKey());
         TextView btnRootA11y = makeGridActionButton("Root 强开无障碍", false);
         btnRootA11y.setOnClickListener(v -> handleA11yViaShizuku());
-        addUniformButtonPair(rootControlBox, btnApplySys, btnRootA11y, 0);
+        addUniformButtonPair(rootControlBox, btnRootApplySys, btnRootA11y, 0);
 
         btnRootFreeze = makeGridActionButton("冻结自带官方助手", false);
         btnRootFreeze.setOnClickListener(v -> runRootFreezeToggle());
-        IconButtonHandle btnRollback = makeIconActionButton(VectorIcons.Icon.RESET, "一键还原系统", false, 12.5f, 14f);
+        IconButtonHandle btnRollback = makeIconActionButton(VectorIcons.Icon.RESET, "一键无损还原", false, 12.5f, 14f);
         btnRollback.container.setOnClickListener(v -> runRootRollback());
         addUniformButtonPair(rootControlBox, btnRootFreeze, btnRollback.container, 8);
 
+        LinearLayout statusRow = new LinearLayout(this);
+        statusRow.setOrientation(LinearLayout.HORIZONTAL);
+        statusRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams srLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        srLp.topMargin = dp(9);
+        rootControlBox.addView(statusRow, srLp);
+
         rootStatusTv = new TextView(this);
         rootStatusTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        rootStatusTv.setLineSpacing(dp(2f), 1f);
         rootStatusTv.setTextColor(theme.textSecondary);
-        LinearLayout.LayoutParams rstLp = new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams rstLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        rstLp.rightMargin = dp(8);
+        statusRow.addView(rootStatusTv, rstLp);
+
+        TextView btnRetestRoot = new TextView(this);
+        btnRetestRoot.setText("自检授权");
+        btnRetestRoot.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        btnRetestRoot.setTypeface(Typeface.DEFAULT_BOLD);
+        btnRetestRoot.setTextColor(theme.accent);
+        btnRetestRoot.setPadding(dp(10), dp(5), dp(10), dp(5));
+        btnRetestRoot.setBackground(GlassUiKit.makeSoftPillBg(
+                this,
+                GlassUiKit.withAlpha(theme.accent, theme.dark ? 42 : 20),
+                GlassUiKit.withAlpha(theme.accent, theme.dark ? 88 : 64),
+                11f));
+        btnRetestRoot.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            runRootProbeCheck(false);
+        });
+        statusRow.addView(btnRetestRoot);
+
+        // 5. 未开启 Root 时的紧凑状态引导栏（有内容不空洞，支持一键探测 su）
+        rootUnrootedBox = new LinearLayout(this);
+        rootUnrootedBox.setOrientation(LinearLayout.HORIZONTAL);
+        rootUnrootedBox.setGravity(Gravity.CENTER_VERTICAL);
+        rootUnrootedBox.setPadding(dp(11), dp(8), dp(10), dp(8));
+        rootUnrootedBox.setBackground(GlassUiKit.makeSoftPillBg(
+                this, theme.insetFill, theme.insetStroke, 13f));
+        LinearLayout.LayoutParams ubLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rstLp.topMargin = dp(8);
-        rootControlBox.addView(rootStatusTv, rstLp);
+        ubLp.topMargin = dp(8);
+        card.addView(rootUnrootedBox, ubLp);
+
+        TextView unrootTip = new TextView(this);
+        unrootTip.setText("免 Root 设备无需开启，可直接使用下方官方拦截、音量键与 Shizuku 通道");
+        unrootTip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.2f);
+        unrootTip.setLineSpacing(dp(2f), 1f);
+        unrootTip.setTextColor(theme.textSecondary);
+        LinearLayout.LayoutParams utLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        utLp.rightMargin = dp(8);
+        rootUnrootedBox.addView(unrootTip, utLp);
+
+        TextView btnProbeRoot = new TextView(this);
+        btnProbeRoot.setText("检测 Root");
+        btnProbeRoot.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        btnProbeRoot.setTypeface(Typeface.DEFAULT_BOLD);
+        btnProbeRoot.setTextColor(theme.accent);
+        btnProbeRoot.setPadding(dp(10), dp(5), dp(10), dp(5));
+        btnProbeRoot.setBackground(GlassUiKit.makeSoftPillBg(
+                this,
+                GlassUiKit.withAlpha(theme.accent, theme.dark ? 42 : 20),
+                GlassUiKit.withAlpha(theme.accent, theme.dark ? 88 : 64),
+                11f));
+        btnProbeRoot.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            runRootProbeCheck(true);
+        });
+        rootUnrootedBox.addView(btnProbeRoot);
+    }
+
+    private TextView addRootTelemetryCell(LinearLayout parent, String label) {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER);
+        col.setPadding(dp(4), dp(1), dp(4), dp(1));
+
+        TextView tvLbl = new TextView(this);
+        tvLbl.setText(label);
+        tvLbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        tvLbl.setTextColor(theme.textMuted);
+        tvLbl.setGravity(Gravity.CENTER);
+        col.addView(tvLbl);
+
+        TextView tvVal = new TextView(this);
+        tvVal.setText("—");
+        tvVal.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        tvVal.setTypeface(Typeface.DEFAULT_BOLD);
+        tvVal.setTextColor(theme.textPrimary);
+        tvVal.setSingleLine(true);
+        tvVal.setEllipsize(TextUtils.TruncateAt.END);
+        tvVal.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams vlLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        vlLp.topMargin = dp(2.5f);
+        col.addView(tvVal, vlLp);
+
+        parent.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        return tvVal;
+    }
+
+    private void addVerticalHairline(LinearLayout parent) {
+        View line = new View(this);
+        line.setBackgroundColor(theme.divider);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Math.max(1, dp(0.75f)), dp(24));
+        lp.gravity = Gravity.CENTER_VERTICAL;
+        parent.addView(line, lp);
+    }
+
+    private void runRootProbeCheck(boolean autoEnableOnGrant) {
+        if (rootSwitchBusy) return;
+        rootSwitchBusy = true;
+        toast("正在检测 Root (UID 0) 环境…");
+        runBg(() -> {
+            boolean granted = RootBridge.checkAndRequestRoot();
+            mainHandler.post(() -> {
+                rootSwitchBusy = false;
+                if (isDestroyed() || isFinishing()) return;
+                if (granted) {
+                    if (autoEnableOnGrant) {
+                        Prefs.setRootModeEnabled(this, true);
+                        if (rootModeSwitch != null) rootModeSwitch.setChecked(true, true);
+                    }
+                    LogStore.ok("Root 自检通过：" + RootBridge.getManagerLabel());
+                    toast("Root 已授权：" + RootBridge.getManagerLabel());
+                } else {
+                    LogStore.info("Root 检测结果：当前设备未 Root 或未授予 su 权限");
+                    toast("未检测到可用 Root（可直接使用 Shizuku 免 Root 通道）");
+                }
+                syncRootModeViews();
+                refreshEnv();
+            });
+        });
     }
 
     private void onRootModeSwitchChanged(boolean enable) {
@@ -988,29 +1186,80 @@ public class MainActivity extends Activity implements LogStore.Listener {
         boolean enabled = Prefs.isRootModeEnabled(this);
         boolean granted = RootBridge.isGrantedCached();
         boolean hasSu = RootBridge.hasSuBinary();
+        boolean patchPwr = Prefs.isRootPatchPowerKey(this);
+        Set<String> frozen = Prefs.getRootFrozenPackages(this);
 
+        int iconAccent;
         if (enabled && granted) {
-            setBadge(rootBadgeTv, "已授权 · " + RootBridge.getManagerLabel(), theme.ok);
+            iconAccent = theme.ok;
+            setBadge(rootBadgeTv, "UID 0 已授权", theme.ok);
             rootControlBox.setVisibility(View.VISIBLE);
+            if (rootUnrootedBox != null) rootUnrootedBox.setVisibility(View.GONE);
         } else if (enabled) {
+            iconAccent = theme.warn;
             setBadge(rootBadgeTv, "待校验 Root", theme.warn);
             rootControlBox.setVisibility(View.VISIBLE);
+            if (rootUnrootedBox != null) rootUnrootedBox.setVisibility(View.GONE);
         } else if (hasSu) {
-            setBadge(rootBadgeTv, "检测到 su · 未开启", theme.accent);
+            iconAccent = theme.accent;
+            setBadge(rootBadgeTv, "检测到 su", theme.accent);
             rootControlBox.setVisibility(View.GONE);
+            if (rootUnrootedBox != null) rootUnrootedBox.setVisibility(View.VISIBLE);
         } else {
-            setBadge(rootBadgeTv, "未检测到 Root", theme.textMuted);
+            iconAccent = theme.accent;
+            setBadge(rootBadgeTv, "免 Root", theme.textSecondary);
             rootControlBox.setVisibility(View.GONE);
+            if (rootUnrootedBox != null) rootUnrootedBox.setVisibility(View.VISIBLE);
         }
 
+        if (rootHeaderIconIv != null && rootHeaderIconBg != null) {
+            rootHeaderIconIv.setImageDrawable(VectorIcons.of(this, VectorIcons.Icon.ROOT_SHIELD, iconAccent, 19f));
+            rootHeaderIconBg.setBackground(GlassUiKit.makeSoftPillBg(
+                    this,
+                    GlassUiKit.withAlpha(iconAccent, theme.dark ? 44 : 24),
+                    GlassUiKit.withAlpha(iconAccent, theme.dark ? 90 : 62),
+                    11f));
+        }
+
+        if (rootTeleChannelTv != null) {
+            if (enabled && granted) {
+                String mgr = RootBridge.getManagerLabel();
+                rootTeleChannelTv.setText(mgr.isEmpty() ? "UID 0 就绪" : mgr.replace(" (UID 0)", ""));
+                rootTeleChannelTv.setTextColor(theme.ok);
+            } else if (hasSu) {
+                rootTeleChannelTv.setText("待授权 su");
+                rootTeleChannelTv.setTextColor(theme.warn);
+            } else {
+                rootTeleChannelTv.setText(ShizukuBridge.isGranted() ? "Shizuku 就绪" : "免 Root");
+                rootTeleChannelTv.setTextColor(ShizukuBridge.isGranted() ? theme.accent : theme.textSecondary);
+            }
+        }
+        if (rootTelePowerTv != null) {
+            rootTelePowerTv.setText(patchPwr ? "直唤默认 AI" : "保留原厂电源");
+            rootTelePowerTv.setTextColor(patchPwr ? theme.accent : theme.textSecondary);
+        }
+        if (rootTeleBackupTv != null) {
+            if (!frozen.isEmpty()) {
+                rootTeleBackupTv.setText("已冻结 " + frozen.size() + " 项");
+                rootTeleBackupTv.setTextColor(theme.warn);
+            } else if (Prefs.hasRootBackup(this)) {
+                rootTeleBackupTv.setText("已备份可还原");
+                rootTeleBackupTv.setTextColor(theme.ok);
+            } else {
+                rootTeleBackupTv.setText("原厂未改动");
+                rootTeleBackupTv.setTextColor(theme.textSecondary);
+            }
+        }
+
+        if (btnRootApplySys != null) {
+            btnRootApplySys.setText(patchPwr ? "写入助理与电源键" : "仅写入默认助理");
+        }
         if (btnRootFreeze != null) {
-            Set<String> frozen = Prefs.getRootFrozenPackages(this);
             btnRootFreeze.setText(frozen.isEmpty()
                     ? ("冻结「" + oemProfile.officialAssistantName + "」")
                     : ("恢复已冻结助手(" + frozen.size() + ")"));
         }
         if (rootStatusTv != null) {
-            Set<String> frozen = Prefs.getRootFrozenPackages(this);
             String target = AiTargetCatalog.shortName(Prefs.getInterceptReplaceTarget(this));
             StringBuilder sb = new StringBuilder();
             sb.append("当前联动目标：").append(target);
@@ -1018,7 +1267,7 @@ public class MainActivity extends Activity implements LogStore.Listener {
             if (!frozen.isEmpty()) {
                 sb.append("\n已冻结官方包：").append(TextUtils.join(", ", frozen));
             } else if (Prefs.hasRootBackup(this)) {
-                sb.append("\n已自动备份原系统默认助理与电源键配置，随时可一键还原。");
+                sb.append("\n已自动备份原系统配置，随时可一键无损还原。");
             }
             rootStatusTv.setText(sb.toString());
             rootStatusTv.setTextColor(theme.textSecondary);

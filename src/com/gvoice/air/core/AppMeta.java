@@ -6,8 +6,8 @@ package com.gvoice.air.core;
 public final class AppMeta {
     public static final String APP_NAME = "GVoice Air";
     public static final String PACKAGE_NAME = "com.gvoice.air";
-    public static final String VERSION_NAME = "1.8.0";
-    public static final int VERSION_CODE = 180;
+    public static final String VERSION_NAME = "1.9.0";
+    public static final int VERSION_CODE = 190;
     public static final String DOUYIN_ID = "KeYanken";
 
     public static final String GITHUB_OWNER = "ken-0819";

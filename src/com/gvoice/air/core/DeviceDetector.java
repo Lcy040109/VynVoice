@@ -83,9 +83,9 @@ public final class DeviceDetector {
         String romFamily = "AOSP";
         String brandGroup = brand.isEmpty() ? "Android" : brand;
         float cardRadius = 22f;
-        int accL = 0xFF0071E3;
-        int accD = 0xFF2F8CFF;
-        int accEndD = 0xFF54A3FF;
+        int accL = 0xFF007AFF;
+        int accD = 0xFF0A84FF;
+        int accEndD = 0xFF409CFF;
 
         String vivoDisp = getProp("ro.vivo.os.build.display.id");
         String vivoName = getProp("ro.vivo.os.name");
@@ -114,10 +114,10 @@ public final class DeviceDetector {
             boolean isFuntouch = !isOrigin && (dispLow.contains("funtouch") || (vivoDisp.isEmpty() && nameLow.contains("funtouch")));
             romFamily = isFuntouch ? "FuntouchOS" : "OriginOS";
             romName = !vivoDisp.isEmpty() ? vivoDisp : (isFuntouch ? "Funtouch OS" : "OriginOS");
-            cardRadius = 22f;
-            accL = 0xFF0071E3;
-            accD = 0xFF2F8CFF;
-            accEndD = 0xFF54A3FF;
+            cardRadius = 24f;
+            accL = 0xFF2662FF;
+            accD = 0xFF4B84FF;
+            accEndD = 0xFF70A1FF;
         } else if (!hyperVer.isEmpty() || !miuiVer.isEmpty()
                 || lowM.contains("xiaomi") || lowB.contains("xiaomi") || lowB.contains("redmi") || lowB.contains("poco")) {
             brandGroup = lowB.contains("redmi") ? "Redmi" : (lowB.contains("poco") ? "POCO" : "小米");
@@ -129,10 +129,10 @@ public final class DeviceDetector {
             } else {
                 romName = "HyperOS";
             }
-            cardRadius = 22f;
-            accL = 0xFF0071E3;
-            accD = 0xFF2F8CFF;
-            accEndD = 0xFF54A3FF;
+            cardRadius = 24f;
+            accL = 0xFF0D84FF;
+            accD = 0xFF2E96FF;
+            accEndD = 0xFF56ADFF;
         } else if (!oplusVer.isEmpty() || !oxygenVer.isEmpty() || !realmeVer.isEmpty()
                 || lowM.contains("oppo") || lowB.contains("oppo") || lowB.contains("oneplus") || lowB.contains("realme")) {
             boolean isOnePlus = lowB.contains("oneplus") || lowM.contains("oneplus");
@@ -149,17 +149,17 @@ public final class DeviceDetector {
                 romName = isOnePlus ? "ColorOS / OxygenOS" : (isRealme ? "realme UI" : "ColorOS");
             }
             cardRadius = 22f;
-            accL = 0xFF0071E3;
-            accD = 0xFF2F8CFF;
-            accEndD = 0xFF54A3FF;
+            accL = 0xFF0F6EFF;
+            accD = 0xFF3388FF;
+            accEndD = 0xFF5AA0FF;
         } else if (!magicVer.isEmpty() || lowB.contains("honor") || lowM.contains("honor")) {
             brandGroup = "荣耀";
             romFamily = "MagicOS";
             romName = !magicVer.isEmpty() ? ("MagicOS " + cleanVer(magicVer)) : "MagicOS";
             cardRadius = 22f;
-            accL = 0xFF0071E3;
-            accD = 0xFF2F8CFF;
-            accEndD = 0xFF54A3FF;
+            accL = 0xFF0A59F7;
+            accD = 0xFF317AF7;
+            accEndD = 0xFF5B96FF;
         } else if (!harmonyVer.isEmpty() || !emuiVer.isEmpty() || lowM.contains("huawei") || lowB.contains("huawei")) {
             brandGroup = "华为";
             romFamily = "HarmonyOS";
@@ -171,26 +171,26 @@ public final class DeviceDetector {
                 romName = "HarmonyOS";
             }
             cardRadius = 22f;
-            accL = 0xFF0071E3;
-            accD = 0xFF2F8CFF;
-            accEndD = 0xFF54A3FF;
+            accL = 0xFF0A59F7;
+            accD = 0xFF317AF7;
+            accEndD = 0xFF5B96FF;
         } else if (!oneUiRaw.isEmpty() || lowM.contains("samsung") || lowB.contains("samsung")) {
             brandGroup = "三星";
             romFamily = "OneUI";
             romName = formatOneUiVersion(oneUiRaw);
-            cardRadius = 24f;
-            accL = 0xFF0071E3;
-            accD = 0xFF2F8CFF;
-            accEndD = 0xFF54A3FF;
+            cardRadius = 26f;
+            accL = 0xFF0381FE;
+            accD = 0xFF3E9BFF;
+            accEndD = 0xFF66B2FF;
         } else if (!flymeVer.isEmpty() || lowM.contains("meizu") || lowB.contains("meizu")) {
             brandGroup = "魅族";
             romFamily = "Flyme";
             romName = !flymeVer.isEmpty() && flymeVer.toLowerCase(Locale.ROOT).contains("flyme")
                     ? flymeVer : "Flyme";
-            cardRadius = 22f;
-            accL = 0xFF0071E3;
-            accD = 0xFF2F8CFF;
-            accEndD = 0xFF54A3FF;
+            cardRadius = 20f;
+            accL = 0xFF1F75FE;
+            accD = 0xFF3E8CFF;
+            accEndD = 0xFF66A6FF;
         } else if (!nubiaVer.isEmpty() || lowM.contains("nubia") || lowB.contains("nubia")
                 || lowB.contains("redmagic") || lowM.contains("zte") || lowB.contains("zte")) {
             boolean isRedMagic = lowB.contains("redmagic") || model.toLowerCase(Locale.ROOT).contains("nx");

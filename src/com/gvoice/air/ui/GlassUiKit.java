@@ -72,47 +72,47 @@ public final class GlassUiKit {
             this.cardRadiusDp = device.cardRadiusDp;
 
             if (dark) {
-                this.bgBase = 0xFF0B0C10;
-                this.textPrimary = 0xFFF3F5F8;
-                this.textSecondary = 0xFF9AA1B0;
-                this.textMuted = 0xFF6B7280;
+                this.bgBase = 0xFF07090E;
+                this.textPrimary = 0xFFFFFFFF;
+                this.textSecondary = 0xFFA5AEC0;
+                this.textMuted = 0xFF6E7789;
                 this.accent = device.accentDark;
                 this.accentEnd = device.accentEndDark;
-                // 暗色主按钮：纯净象牙白实心按钮 + 深墨文字（高级硬件质感，零蓝紫渐变）
-                this.ctaFillStart = 0xFFF4F6FA;
-                this.ctaFillEnd = 0xFFE6EAF2;
-                this.ctaStroke = 0x33FFFFFF;
-                this.ctaText = 0xFF101218;
-                this.secFill = 0xFF22252F;
-                this.secStroke = 0xFF303442;
-                this.insetFill = 0xFF171A22;
-                this.insetStroke = 0xFF262A36;
-                this.divider = 0x1AFFFFFF;
-                this.switchOn = 0xFF30D158;
-                this.ok = 0xFF30D158;
+                // SIM Air 同款鲜活纯净实心主色按钮（无蓝紫渐变，高对比度高级感）
+                this.ctaFillStart = device.accentDark;
+                this.ctaFillEnd = device.accentDark;
+                this.ctaStroke = 0x38FFFFFF;
+                this.ctaText = 0xFFFFFFFF;
+                this.secFill = 0xCC1E2432;
+                this.secStroke = 0x33FFFFFF;
+                this.insetFill = 0xB8141824;
+                this.insetStroke = 0x26FFFFFF;
+                this.divider = 0x22FFFFFF;
+                this.switchOn = 0xFF2DD87E;
+                this.ok = 0xFF2DD87E;
                 this.warn = 0xFFFF9F0A;
                 this.err = 0xFFFF453A;
             } else {
-                this.bgBase = 0xFFF2F3F6;
-                this.textPrimary = 0xFF12141A;
-                this.textSecondary = 0xFF5D6472;
-                this.textMuted = 0xFF8C93A1;
+                this.bgBase = 0xFFEFF3FA;
+                this.textPrimary = 0xFF11141C;
+                this.textSecondary = 0xFF566074;
+                this.textMuted = 0xFF8792A6;
                 this.accent = device.accentLight;
-                this.accentEnd = 0xFF1C84EE;
-                // 亮色主按钮：克制曜石黑实心按钮 + 纯白文字（苹果/Linear 级高质感，彻底告别蓝紫 AI 味）
-                this.ctaFillStart = 0xFF1A1D26;
-                this.ctaFillEnd = 0xFF262A36;
-                this.ctaStroke = 0x1FFFFFFF;
+                this.accentEnd = 0xFF4B89FF;
+                // SIM Air 同款 OriginOS / Apple 鲜活纯净实心主色按钮（纯净单色，拒绝蓝紫 AI 渐变）
+                this.ctaFillStart = device.accentLight;
+                this.ctaFillEnd = device.accentLight;
+                this.ctaStroke = 0x28FFFFFF;
                 this.ctaText = 0xFFFFFFFF;
-                this.secFill = 0xFFECEEF3;
-                this.secStroke = 0xFFDFE3EB;
-                this.insetFill = 0xFFF4F5F8;
-                this.insetStroke = 0xFFE3E6EE;
-                this.divider = 0x1212141A;
-                this.switchOn = 0xFF34C759;
-                this.ok = 0xFF1E8E3E;
-                this.warn = 0xFFD97706;
-                this.err = 0xFFD93025;
+                this.secFill = 0xD8EEF2FA;
+                this.secStroke = 0x2216233E;
+                this.insetFill = 0xCCF2F5FC;
+                this.insetStroke = 0x1E16233E;
+                this.divider = 0x16111827;
+                this.switchOn = 0xFF1EC46E;
+                this.ok = 0xFF16A34A;
+                this.warn = 0xFFFF9500;
+                this.err = 0xFFFF3B30;
             }
         }
     }
@@ -134,8 +134,9 @@ public final class GlassUiKit {
     }
 
     /**
-     * 克制纯净的中性建筑感画布背景：
-     * 彻底移除廉价蓝紫/青色光斑，用细腻的明度过渡衬托光学玻璃卡片的通透层次。
+     * SIM Air 蓝河通透 × Apple 水彩流体环境背景：
+     * 用清爽鲜活的「晴空蓝 + 翡翠薄荷青 + 暖阳微光」替代单调纯灰与廉价紫色光斑，
+     * 让液态玻璃与磨砂玻璃卡片在滚动与调参时透出肉眼可见的折射、通透与景深层次！
      */
     public static final class AmbientBackdropDrawable extends Drawable {
         private final ThemeState theme;
@@ -155,16 +156,34 @@ public final class GlassUiKit {
             if (theme.dark) {
                 paint.setShader(new LinearGradient(
                         0f, 0f, 0f, h,
-                        new int[]{0xFF13151C, 0xFF0B0C10, 0xFF08090C},
-                        new float[]{0f, 0.45f, 1f},
+                        new int[]{0xFF0A1020, 0xFF07090F, 0xFF060B12},
+                        new float[]{0f, 0.52f, 1f},
                         Shader.TileMode.CLAMP
                 ));
                 canvas.drawRect(b, paint);
 
-                // 顶部极轻的冷灰天光，零彩色泛光
+                // 右上：SIM Air 鲜活蓝河主光池（零紫色）
                 paint.setShader(new RadialGradient(
-                        w * 0.50f, -h * 0.04f, w * 0.92f,
-                        new int[]{0x14FFFFFF, 0x05FFFFFF, 0x00000000},
+                        w * 0.82f, h * 0.09f, w * 0.88f,
+                        new int[]{withAlpha(theme.accent, 118), withAlpha(theme.accent, 34), 0x00000000},
+                        new float[]{0f, 0.50f, 1f},
+                        Shader.TileMode.CLAMP
+                ));
+                canvas.drawRect(b, paint);
+
+                // 左中：清新翡翠青蓝水光（让液态玻璃卡片边缘清晰透光）
+                paint.setShader(new RadialGradient(
+                        w * 0.12f, h * 0.44f, w * 0.78f,
+                        new int[]{0x580EA5E9, 0x1E06B6D4, 0x00000000},
+                        new float[]{0f, 0.54f, 1f},
+                        Shader.TileMode.CLAMP
+                ));
+                canvas.drawRect(b, paint);
+
+                // 右下：温润祖母绿微光（映衬底部水滴玻璃导航栏）
+                paint.setShader(new RadialGradient(
+                        w * 0.78f, h * 0.84f, w * 0.72f,
+                        new int[]{0x4810B981, 0x1814B8A6, 0x00000000},
                         new float[]{0f, 0.55f, 1f},
                         Shader.TileMode.CLAMP
                 ));
@@ -172,17 +191,44 @@ public final class GlassUiKit {
             } else {
                 paint.setShader(new LinearGradient(
                         0f, 0f, 0f, h,
-                        new int[]{0xFFF7F8FA, 0xFFF2F3F6, 0xFFECEEF2},
-                        new float[]{0f, 0.48f, 1f},
+                        new int[]{0xFFF0F5FF, 0xFFEFF4FA, 0xFFEAF4F6},
+                        new float[]{0f, 0.50f, 1f},
                         Shader.TileMode.CLAMP
                 ));
                 canvas.drawRect(b, paint);
 
-                // 极柔和的自然日光提亮，零蓝紫渐变光斑
+                // 右上：SIM Air 晴空蓝河主光池（清透鲜活，零 AI 紫）
                 paint.setShader(new RadialGradient(
-                        w * 0.50f, -h * 0.05f, w * 0.95f,
-                        new int[]{0x88FFFFFF, 0x22FFFFFF, 0x00FFFFFF},
+                        w * 0.84f, h * 0.08f, w * 0.86f,
+                        new int[]{withAlpha(theme.accent, 76), withAlpha(theme.accent, 22), 0x00000000},
+                        new float[]{0f, 0.50f, 1f},
+                        Shader.TileMode.CLAMP
+                ));
+                canvas.drawRect(b, paint);
+
+                // 左中：清新冰川青蓝水彩光晕（卡片透出明显液态玻璃层次）
+                paint.setShader(new RadialGradient(
+                        w * 0.10f, h * 0.42f, w * 0.76f,
+                        new int[]{0x4A06B6D4, 0x1838BDF8, 0x00000000},
                         new float[]{0f, 0.52f, 1f},
+                        Shader.TileMode.CLAMP
+                ));
+                canvas.drawRect(b, paint);
+
+                // 右下：柔润薄荷青碧光池（让底部水滴玻璃滑块通透悬浮）
+                paint.setShader(new RadialGradient(
+                        w * 0.80f, h * 0.82f, w * 0.72f,
+                        new int[]{0x4410B981, 0x1634D399, 0x00000000},
+                        new float[]{0f, 0.55f, 1f},
+                        Shader.TileMode.CLAMP
+                ));
+                canvas.drawRect(b, paint);
+
+                // 左下：极淡暖杏日光点缀（中和冷调，告别冰冷单调感）
+                paint.setShader(new RadialGradient(
+                        w * 0.16f, h * 0.90f, w * 0.62f,
+                        new int[]{0x2E3B82F6, 0x00000000},
+                        new float[]{0f, 1f},
                         Shader.TileMode.CLAMP
                 ));
                 canvas.drawRect(b, paint);
@@ -236,66 +282,66 @@ public final class GlassUiKit {
             rect.set(b.left + inset, b.top + inset, b.right - inset, b.bottom - inset);
 
             if (liquid) {
-                // 液态玻璃：纯净无色偏光学玻璃（高折射时更通透，高光棱线更锐利）
+                // 液态玻璃：明显更通透的光学玻璃体，让背后的蓝河/冰川青水光清晰折射透出！
                 int bodyAlpha = dark
-                        ? Math.round(196 + 40 * (1f - k * 0.42f))
-                        : Math.round(218 + 30 * (1f - k * 0.34f));
+                        ? Math.round(140 + 58 * (1f - k * 0.52f))
+                        : Math.round(162 + 54 * (1f - k * 0.48f));
                 int topC = dark
-                        ? withAlpha(0xFF282C38, Math.round(170 + 52 * k))
-                        : withAlpha(0xFFFFFFFF, Math.round(232 + 22 * k));
+                        ? withAlpha(0xFFFFFFFF, Math.round(28 + 56 * k))
+                        : withAlpha(0xFFFFFFFF, Math.round(196 + 52 * k));
                 int midC = dark
-                        ? withAlpha(0xFF171921, bodyAlpha)
-                        : withAlpha(0xFFFCFDFE, bodyAlpha);
+                        ? withAlpha(0xFF141926, bodyAlpha)
+                        : withAlpha(0xFFFAFDFE, bodyAlpha);
                 int botC = dark
-                        ? withAlpha(0xFF13151C, Math.round(bodyAlpha * 0.96f))
-                        : withAlpha(0xFFF6F7FA, Math.round(bodyAlpha * 0.96f));
+                        ? withAlpha(0xFF0E1420, Math.round(bodyAlpha * 0.88f))
+                        : withAlpha(0xFFF0F6FC, Math.round(bodyAlpha * 0.90f));
 
                 fillPaint.setShader(new LinearGradient(
-                        rect.left, rect.top, rect.left, rect.bottom,
+                        rect.left, rect.top, rect.right, rect.bottom,
                         new int[]{topC, midC, botC},
-                        new float[]{0f, 0.35f, 1f},
+                        new float[]{0f, 0.36f, 1f},
                         Shader.TileMode.CLAMP
                 ));
                 canvas.drawRoundRect(rect, radiusPx, radiusPx, fillPaint);
 
-                // 外圈纯净折光高光描边（纯白 -> 中性冷灰，零紫蓝边）
-                strokePaint.setStrokeWidth(Math.max(1.2f, 1.15f + 0.75f * k));
+                // 外圈锐利折光镜面描边（顶部纯白高光 -> 底部冷透晶边）
+                strokePaint.setStrokeWidth(Math.max(1.35f, 1.3f + 0.95f * k));
                 strokePaint.setShader(new LinearGradient(
-                        rect.left, rect.top, rect.left, rect.bottom,
+                        rect.left, rect.top, rect.right, rect.bottom,
                         dark
                                 ? new int[]{
-                                        withAlpha(0xFFFFFFFF, Math.round(32 + 52 * k)),
-                                        withAlpha(0xFFFFFFFF, Math.round(14 + 18 * k)),
-                                        withAlpha(0xFFFFFFFF, Math.round(20 + 24 * k))
+                                        withAlpha(0xFFFFFFFF, Math.round(64 + 110 * k)),
+                                        withAlpha(0xFFFFFFFF, Math.round(22 + 30 * k)),
+                                        withAlpha(0xFF7DD3FC, Math.round(38 + 56 * k))
                                 }
                                 : new int[]{
-                                        withAlpha(0xFFFFFFFF, Math.round(210 + 44 * k)),
-                                        withAlpha(0xFF12141A, Math.round(14 + 12 * k)),
-                                        withAlpha(0xFF12141A, Math.round(20 + 16 * k))
+                                        withAlpha(0xFFFFFFFF, Math.round(225 + 30 * k)),
+                                        withAlpha(0xFFFFFFFF, Math.round(110 + 70 * k)),
+                                        withAlpha(0xFF0EA5E9, Math.round(32 + 48 * k))
                                 },
-                        new float[]{0f, 0.42f, 1f},
+                        new float[]{0f, 0.48f, 1f},
                         Shader.TileMode.CLAMP
                 ));
                 canvas.drawRoundRect(rect, radiusPx, radiusPx, strokePaint);
 
-                // 顶部内层镜面微高光棱线
-                inner.set(rect.left + 2.0f, rect.top + 2.0f, rect.right - 2.0f, rect.bottom - 2.0f);
-                float shineH = Math.max(2f, Math.min(inner.height() * 0.38f, 64f));
-                specularPaint.setStrokeWidth(1.1f);
+                // 内层液态镜面折光高光棱线
+                inner.set(rect.left + 2.2f, rect.top + 2.2f, rect.right - 2.2f, rect.bottom - 2.2f);
+                float shineH = Math.max(2f, Math.min(inner.height() * 0.42f, 76f));
+                specularPaint.setStrokeWidth(1.3f);
                 specularPaint.setShader(new LinearGradient(
                         inner.left, inner.top, inner.left, inner.top + shineH,
-                        new int[]{withAlpha(0xFFFFFFFF, dark ? Math.round(18 + 38 * k) : Math.round(120 + 110 * k)), 0x00FFFFFF},
+                        new int[]{withAlpha(0xFFFFFFFF, dark ? Math.round(32 + 72 * k) : Math.round(150 + 95 * k)), 0x00FFFFFF},
                         null,
                         Shader.TileMode.CLAMP
                 ));
-                canvas.drawRoundRect(inner, Math.max(4f, radiusPx - 2.0f), Math.max(4f, radiusPx - 2.0f), specularPaint);
+                canvas.drawRoundRect(inner, Math.max(4f, radiusPx - 2.2f), Math.max(4f, radiusPx - 2.2f), specularPaint);
             } else {
-                // 磨砂玻璃：温润雾面瓷感，强度越高越厚实柔和
+                // 磨砂玻璃：厚实匀净雾面漫反射，与液态玻璃形成肉眼鲜明对比
                 int frostAlpha = dark
-                        ? Math.round(184 + 62 * k)
-                        : Math.round(206 + 48 * k);
-                int cTop = dark ? withAlpha(0xFF1C1F28, frostAlpha) : withAlpha(0xFFFFFFFF, frostAlpha);
-                int cBot = dark ? withAlpha(0xFF161820, frostAlpha) : withAlpha(0xFFFAFBFD, frostAlpha);
+                        ? Math.round(176 + 70 * k)
+                        : Math.round(196 + 56 * k);
+                int cTop = dark ? withAlpha(0xFF1A202E, frostAlpha) : withAlpha(0xFFFFFFFF, frostAlpha);
+                int cBot = dark ? withAlpha(0xFF141824, frostAlpha) : withAlpha(0xFFF5F8FC, frostAlpha);
                 fillPaint.setShader(new LinearGradient(
                         rect.left, rect.top, rect.left, rect.bottom,
                         cTop, cBot, Shader.TileMode.CLAMP
@@ -303,17 +349,17 @@ public final class GlassUiKit {
                 canvas.drawRoundRect(rect, radiusPx, radiusPx, fillPaint);
 
                 strokePaint.setShader(null);
-                strokePaint.setStrokeWidth(1.15f);
+                strokePaint.setStrokeWidth(1.2f);
                 strokePaint.setColor(dark
-                        ? withAlpha(0xFFFFFFFF, Math.round(18 + 18 * k))
-                        : withAlpha(0xFF12141A, Math.round(14 + 12 * k)));
+                        ? withAlpha(0xFFFFFFFF, Math.round(22 + 24 * k))
+                        : withAlpha(0xFF1E293B, Math.round(18 + 18 * k)));
                 canvas.drawRoundRect(rect, radiusPx, radiusPx, strokePaint);
 
                 specularPaint.setShader(null);
-                specularPaint.setStrokeWidth(0.9f);
-                specularPaint.setColor(withAlpha(0xFFFFFFFF, dark ? Math.round(10 + 14 * k) : Math.round(120 + 80 * k)));
-                canvas.drawLine(rect.left + radiusPx * 0.65f, rect.top + 1.4f,
-                        rect.right - radiusPx * 0.65f, rect.top + 1.4f, specularPaint);
+                specularPaint.setStrokeWidth(1.0f);
+                specularPaint.setColor(withAlpha(0xFFFFFFFF, dark ? Math.round(16 + 20 * k) : Math.round(135 + 85 * k)));
+                canvas.drawLine(rect.left + radiusPx * 0.65f, rect.top + 1.5f,
+                        rect.right - radiusPx * 0.65f, rect.top + 1.5f, specularPaint);
             }
             fillPaint.setShader(null);
             strokePaint.setShader(null);
@@ -932,10 +978,10 @@ public final class GlassUiKit {
             this.dark = theme.dark;
             this.liquid = theme.liquid;
             this.strength = theme.strength;
-            // 克制宝石色调仅用于飞行水滴与微缩点阵，拒绝荧光紫
+            // SIM Air 鲜活蓝河 + 翡翠青碧双色水滴（高辨识度，零荧光紫）
             this.tabColors = new int[]{
-                    theme.dark ? 0xFF3B93FF : 0xFF0071E3,
-                    theme.dark ? 0xFF2DD4BF : 0xFF0E7490
+                    theme.accent,
+                    theme.dark ? 0xFF2DD87E : 0xFF0EA5E9
             };
             this.hopFromColor = tabColors[0];
             strokePaint.setStyle(Paint.Style.STROKE);
@@ -1260,25 +1306,25 @@ public final class GlassUiKit {
             canvas.save();
             canvas.clipPath(clipCapsule);
 
-            // 中性无色偏玻璃体（液态透亮 vs 磨砂雾面）
+            // 液态玻璃通透底座 vs 磨砂雾面底座（增强液态通透折光与高光对比）
             if (liquid) {
-                int topA = dark ? Math.round(36 + 44 * k) : Math.round(218 + 34 * k);
-                int midA = dark ? Math.round(192 + 34 * (1f - k * 0.35f)) : Math.round(212 + 32 * (1f - k * 0.30f));
+                int topA = dark ? Math.round(44 + 62 * k) : Math.round(196 + 48 * k);
+                int midA = dark ? Math.round(148 + 44 * (1f - k * 0.48f)) : Math.round(168 + 48 * (1f - k * 0.45f));
                 paint.setShader(new LinearGradient(
                         dockRect.left, dockRect.top, dockRect.left, dockRect.bottom,
                         new int[]{
-                                dark ? withAlpha(0xFF2B2F3B, topA) : withAlpha(0xFFFFFFFF, topA),
-                                dark ? withAlpha(0xFF171A22, midA) : withAlpha(0xFFFAFBFD, midA),
-                                dark ? withAlpha(0xFF12141B, midA) : withAlpha(0xFFF3F5F9, midA)
+                                dark ? withAlpha(0xFFFFFFFF, topA) : withAlpha(0xFFFFFFFF, topA),
+                                dark ? withAlpha(0xFF131928, midA) : withAlpha(0xFFF6FAFF, midA),
+                                withAlpha(colorOf(activeIdx), dark ? Math.round(28 + 38 * k) : Math.round(16 + 24 * k))
                         },
                         new float[]{0f, 0.45f, 1f},
                         Shader.TileMode.CLAMP));
             } else {
-                int frostA = dark ? Math.round(202 + 48 * k) : Math.round(218 + 36 * k);
+                int frostA = dark ? Math.round(196 + 52 * k) : Math.round(212 + 40 * k);
                 paint.setShader(new LinearGradient(
                         dockRect.left, dockRect.top, dockRect.left, dockRect.bottom,
-                        dark ? withAlpha(0xFF1E212B, frostA) : withAlpha(0xFFFFFFFF, frostA),
-                        dark ? withAlpha(0xFF161820, frostA) : withAlpha(0xFFF6F7FA, frostA),
+                        dark ? withAlpha(0xFF1C2130, frostA) : withAlpha(0xFFFFFFFF, frostA),
+                        dark ? withAlpha(0xFF141824, frostA) : withAlpha(0xFFF2F6FC, frostA),
                         Shader.TileMode.CLAMP));
             }
             canvas.drawRoundRect(dockRect, dockRad, dockRad, paint);

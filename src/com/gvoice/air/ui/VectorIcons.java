@@ -32,6 +32,7 @@ public final class VectorIcons {
         CHEVRON_LEFT,   // 向左返回箭头
         HEART,          // 圆润红心
         CHECK_CIRCLE,   // 圆润勾选盾/圆环
+        ROOT_SHIELD,    // Root 系统层盾牌终端图标
         FROSTED,        // 磨砂玻璃极简冰晶
         LIQUID          // 液态玻璃极简水滴
     }
@@ -238,6 +239,27 @@ public final class VectorIcons {
                 p.lineTo(10.9f, 14.7f);
                 p.lineTo(15.8f, 9.6f);
                 c.drawPath(p, stroke);
+                break;
+            }
+            case ROOT_SHIELD: {
+                // 精致盾牌 + 终端提示符 >_
+                stroke.setStrokeWidth(1.85f);
+                Path shield = new Path();
+                shield.moveTo(12.0f, 3.2f);
+                shield.lineTo(19.2f, 5.8f);
+                shield.lineTo(19.2f, 11.8f);
+                shield.cubicTo(19.2f, 16.4f, 15.8f, 19.5f, 12.0f, 21.0f);
+                shield.cubicTo(8.2f, 19.5f, 4.8f, 16.4f, 4.8f, 11.8f);
+                shield.lineTo(4.8f, 5.8f);
+                shield.close();
+                c.drawPath(shield, stroke);
+                stroke.setStrokeWidth(1.75f);
+                Path prompt = new Path();
+                prompt.moveTo(8.6f, 9.6f);
+                prompt.lineTo(11.3f, 12.0f);
+                prompt.lineTo(8.6f, 14.4f);
+                c.drawPath(prompt, stroke);
+                c.drawLine(12.6f, 14.4f, 15.6f, 14.4f, stroke);
                 break;
             }
             case FROSTED: {

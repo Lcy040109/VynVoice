@@ -254,6 +254,14 @@ public final class Prefs {
         sp(ctx).edit().putBoolean("root_mode_enabled", v).apply();
     }
 
+    public static boolean isRootPatchPowerKey(Context ctx) {
+        return sp(ctx).getBoolean("root_patch_power_key", true);
+    }
+
+    public static void setRootPatchPowerKey(Context ctx, boolean v) {
+        sp(ctx).edit().putBoolean("root_patch_power_key", v).apply();
+    }
+
     public static Set<String> getRootFrozenPackages(Context ctx) {
         Set<String> raw = sp(ctx).getStringSet("root_frozen_pkgs", null);
         Set<String> out = new LinkedHashSet<>();
