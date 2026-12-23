@@ -1,0 +1,23 @@
+# Private signing keystores (NEVER commit to public repo)
+scripts/*.jks
+*.jks
+*.keystore
+*.p12
+
+# Build outputs & binaries (uploaded via GitHub Releases)
+dist/
+*.apk
+*.aab
+*.dex
+*.class
+build/
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+.nomedia
+*.log
+*.tmp
+.idea/
+.gradle/
+local.properties

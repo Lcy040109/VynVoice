@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GVoice Air</string>
+    <string name="tile_voice_label">AI 快捷唤起</string>
+    <string name="a11y_service_label">GVoice Air 快捷助手</string>
+    <string name="a11y_service_desc">用于监听您勾选的实体按键手势与官方助手弹窗拦截，统一唤起所选 AI，并自动避让截屏、息屏、锁屏、相机与通话，绝不读取屏幕隐私内容。</string>
+    <string name="shortcut_voice_short">Google 语音</string>
+    <string name="shortcut_voice_long">唤起 Google 语音 / Gemini</string>
+    <string name="shortcut_cts_short">圈选搜索</string>
+    <string name="shortcut_cts_long">唤起 Google 圈选搜索</string>
+</resources>

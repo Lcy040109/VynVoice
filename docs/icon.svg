@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="18 18 72 72">
+  <defs>
+    <clipPath id="squircle">
+      <rect x="18" y="18" width="72" height="72" rx="16.5" ry="16.5" />
+    </clipPath>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="108" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0E1B3D" />
+      <stop offset="52%" stop-color="#1E3A8A" />
+      <stop offset="100%" stop-color="#3B2475" />
+    </linearGradient>
+    <linearGradient id="starGrad" x1="29.5" y1="29.5" x2="78.5" y2="78.5" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="55%" stop-color="#93C5FD" />
+      <stop offset="100%" stop-color="#C4B5FD" />
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#squircle)">
+    <rect x="0" y="0" width="108" height="108" fill="url(#bgGrad)" />
+    <circle cx="52" cy="22" r="34" fill="#60A5FA" fill-opacity="0.22" />
+    <circle cx="68" cy="78" r="28" fill="#A78BFA" fill-opacity="0.18" />
+    <path d="M54,29.5 C55.8,44.6 63.4,52.2 78.5,54 C63.4,55.8 55.8,63.4 54,78.5 C52.2,63.4 44.6,55.8 29.5,54 C44.6,52.2 52.2,44.6 54,29.5 Z" fill="url(#starGrad)" />
+    <path d="M73,27.8 C73.7,32.2 75.8,34.3 80.2,35 C75.8,35.7 73.7,37.8 73,42.2 C72.3,37.8 70.2,35.7 65.8,35 C70.2,34.3 72.3,32.2 73,27.8 Z" fill="#FFFFFF" fill-opacity="0.94" />
+  </g>
+</svg>

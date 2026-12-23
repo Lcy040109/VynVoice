@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.gvoice.air"
+    android:versionCode="180"
+    android:versionName="1.8.0">
+
+    <uses-sdk
+        android:minSdkVersion="26"
+        android:targetSdkVersion="35" />
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
+    <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
+
+    <queries>
+        <!-- 允许查询本机已安装的主流 AI 启动入口（无需 QUERY_ALL_PACKAGES） -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VOICE_COMMAND" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.ASSIST" />
+        </intent>
+        <!-- Shizuku 与各大国产厂商官方助手非桌面系统包 -->
+        <package android:name="moe.shizuku.privileged.api" />
+        <package android:name="moe.shizuku.manager" />
+        <package android:name="com.hamondev.shevery" />
+        <package android:name="com.google.android.googlequicksearchbox" />
+        <package android:name="com.google.android.apps.bard" />
+        <package android:name="com.google.ar.lens" />
+        <package android:name="com.openai.chatgpt" />
+        <package android:name="com.anthropic.claude" />
+        <package android:name="com.deepseek.chat" />
+        <package android:name="ai.x.grok" />
+        <package android:name="ai.x.grok.bot" />
+        <package android:name="com.larus.nova" />
+        <package android:name="com.larus.doubaom" />
+        <package android:name="com.ai.assistance.operit" />
+        <package android:name="com.moonshot.kimichat" />
+        <package android:name="ai.perplexity.app.android" />
+        <package android:name="com.aliyun.tongyi" />
+        <package android:name="ai.qwenlm.chat.android" />
+        <package android:name="com.tencent.hunyuan.app.chat" />
+        <package android:name="com.microsoft.copilot" />
+        <package android:name="com.vivo.agent" />
+        <package android:name="com.vivo.ai.copilot" />
+        <package android:name="com.vivo.assistant" />
+        <package android:name="com.vivo.aiengine" />
+        <package android:name="com.miui.voiceassist" />
+        <package android:name="com.xiaomi.aiasst.service" />
+        <package android:name="com.xiaomi.voiceassistant" />
+        <package android:name="com.heytap.speechassist" />
+        <package android:name="com.coloros.speechassist" />
+        <package android:name="com.oplus.speechassist" />
+        <package android:name="com.oppo.speechassist" />
+        <package android:name="com.hihonor.magicvoice" />
+        <package android:name="com.hihonor.voiceassistant" />
+        <package android:name="com.huawei.vassistant" />
+        <package android:name="com.huawei.hitouch" />
+        <package android:name="com.huawei.hiassistant" />
+        <package android:name="com.samsung.android.bixby.agent" />
+        <package android:name="com.samsung.android.bixby.wakeup" />
+        <package android:name="com.meizu.voiceassistant" />
+        <package android:name="com.meizu.ai.assistant" />
+        <package android:name="cn.nubia.voiceassistant" />
+        <package android:name="com.zte.voiceassistant" />
+        <package android:name="com.zui.voiceassistant" />
+        <package android:name="com.lenovo.voiceassistant" />
+        <package android:name="com.motorola.motoassistant" />
+        <package android:name="com.nothing.smartcenter" />
+        <package android:name="com.transsion.aivoiceassistant" />
+        <package android:name="com.transsion.ella" />
+    </queries>
+
+    <application
+        android:name="com.gvoice.air.core.GVoiceApp"
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.GVoiceAir">
+
+        <activity
+            android:name="com.gvoice.air.MainActivity"
+            android:configChanges="keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|density|fontScale"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity>
+
+        <activity
+            android:name="com.gvoice.air.QuickTriggerActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/shortcut_voice_short"
+            android:launchMode="singleInstance"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.GVoiceAir.Translucent">
+            <intent-filter>
+                <action android:name="com.gvoice.air.ACTION_TRIGGER_VOICE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.gvoice.air.ACTION_TRIGGER_CTS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.gvoice.air.ACTION_TRIGGER_TARGET" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name="com.gvoice.air.CrashActivity"
+            android:exported="false"
+            android:process=":crash"
+            android:theme="@style/Theme.GVoiceAir" />
+
+        <service
+            android:name="com.gvoice.air.service.VolumeKeyAccessibilityService"
+            android:enabled="true"
+            android:exported="true"
+            android:label="@string/a11y_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <service
+            android:name="com.gvoice.air.service.KeepAliveService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keep accessibility assistant trigger service alive when hidden from recents" />
+        </service>
+
+        <receiver
+            android:name="com.gvoice.air.service.KeepAliveBootReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <service
+            android:name="com.gvoice.air.service.VoiceTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_voice"
+            android:label="@string/tile_voice_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <provider
+            android:name="com.gvoice.air.core.GVoiceShizukuProvider"
+            android:authorities="com.gvoice.air.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+        <meta-data
+            android:name="moe.shizuku.client.V3_SUPPORT"
+            android:value="true" />
+    </application>
+</manifest>
