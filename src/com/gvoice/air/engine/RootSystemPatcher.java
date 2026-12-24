@@ -45,17 +45,22 @@ public final class RootSystemPatcher {
         OemProfileRegistry.OemProfile oem = OemProfileRegistry.detect(ctx);
         AiTargetCatalog.AiItem item = AiTargetCatalog.find(targetId);
 
-        // 自动确定写入系统的目标数字助理包名、VoiceInteractionService 与 Assist Activity
-        String targetPkg;
-        String targetVis;
-        String targetAssist;
-        String displayName;
-        if (Prefs.TARGET_CHATGPT_VOICE.equals(targetId) || Prefs.TARGET_CHATGPT_CHAT.equals(targetId)) {
-            targetPkg = AssistantSetupHelper.PKG_CHATGPT;
-            targetVis = AssistantSetupHelper.resolveVoiceInteractionService(ctx, targetPkg);
-            targetAssist = !targetVis.isEmpty() ? targetVis : AssistantSetupHelper.resolveAssistActivity(ctx, targetPkg);
-            displayName = "ChatGPT";
-        } else {
+        // 自动确定写入系统的目标数字助理包名、VoiceInteractionService 与 Assist Activity：
+        // 只要当前所选 AI（如 ChatGPT / Grok / Muse / Perplexity / Copilot）自身声明了系统助理能力，就精准写入该 AI，绝不误写回 Google！
+        String targetPkg = "";
+        String targetVis = "";
+        String targetAssist = "";
+        String displayName = "";
+        if (!item.systemBuiltIn && !Prefs.TARGET_NONE.equals(targetId)) {
+            String candidatePkg = item.findInstalledPackage(ctx);
+            if (!candidatePkg.isEmpty() && AssistantSetupHelper.supportsSystemAssistant(ctx, candidatePkg)) {
+                targetPkg = candidatePkg;
+                targetVis = AssistantSetupHelper.resolveVoiceInteractionService(ctx, targetPkg);
+                targetAssist = !targetVis.isEmpty() ? targetVis : AssistantSetupHelper.resolveAssistActivity(ctx, targetPkg);
+                displayName = item.shortName;
+            }
+        }
+        if (targetPkg.isEmpty()) {
             targetPkg = AssistantSetupHelper.PKG_GOOGLE;
             targetVis = AssistantSetupHelper.resolveVoiceInteractionService(ctx, targetPkg);
             if (targetVis.isEmpty()) targetVis = AssistantSetupHelper.GSA_VIS;

@@ -94,6 +94,7 @@ public class MainActivity extends Activity implements LogStore.Listener {
 
     // 顶部主 AI 联动视图（带自适应矢量图标）
     private IconButtonHandle heroPrimaryBtn;
+    private IconButtonHandle heroCtsBtn;
     private TextView heroModelValueBadge;
     private TextView heroStatusView;
     private final Map<String, TextView> heroAiChips = new HashMap<>();
@@ -119,9 +120,11 @@ public class MainActivity extends Activity implements LogStore.Listener {
     private TextView interceptPkgsText;
     private TextView captureStatusText;
     private TextView btnCaptureAdd;
+    private TextView btnCaptureAddCircle;
 
     // 按键绑定卡片引用
     private GlassUiKit.AppleSwitchView volMasterSwitch;
+    private GlassUiKit.AppleSwitchView volAllowAdjustSwitch;
     private LinearLayout volSubControlsBox;
     private final Map<String, GlassUiKit.AppleSwitchView> slotSwitches = new HashMap<>();
     private GlassUiKit.CapsuleSliderView longPressSlider;
@@ -148,6 +151,7 @@ public class MainActivity extends Activity implements LogStore.Listener {
     private TextView logTextView;
     private TextView logEntrySubtitleTv;
     private TextView logCountBadgeTv;
+    private TextView csProbeTv;
 
     // GitHub 自动检查更新引用
     private TextView updateEntrySubTv;
@@ -416,9 +420,9 @@ public class MainActivity extends Activity implements LogStore.Listener {
 
         buildHeader(featureRoot, "GVoice Air", "Root / 免 Root 全品牌多 AI 直唤 · 官方助手拦截", true);
         buildHeroTriggerCard(featureRoot);
-        buildRootModeCard(featureRoot);
         buildOfficialInterceptCard(featureRoot);
         buildKeyBindingsCard(featureRoot);
+        buildRootModeCard(featureRoot);
 
         shell.addView(featurePageScroll, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -669,7 +673,7 @@ public class MainActivity extends Activity implements LogStore.Listener {
         LinearLayout card = addGlassCard(
                 parent,
                 "首选 AI 快捷唤起",
-                "切换任意 AI 后，上方主按钮、拦截替换目标与控制中心磁贴都会自动同步更新",
+                "主按钮、语音拦截、音量键与快捷磁贴统一联动当前默认 AI",
                 null, null
         );
 
@@ -679,38 +683,34 @@ public class MainActivity extends Activity implements LogStore.Listener {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         String initialTarget = Prefs.getInterceptReplaceTarget(this);
+        boolean initialShowCts = shouldShowSecondaryCtsButton(initialTarget);
         heroPrimaryBtn = makeIconActionButton(
                 VectorIcons.iconForAiTarget(initialTarget),
                 AiTargetCatalog.shortName(initialTarget),
                 true, 13.5f, 16.5f);
         LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(0, dp(45), 1f);
-        vlp.rightMargin = dp(8);
+        vlp.rightMargin = initialShowCts ? dp(8) : 0;
         heroPrimaryBtn.container.setOnClickListener(v -> runTestTarget(Prefs.getInterceptReplaceTarget(this)));
         btnRow.addView(heroPrimaryBtn.container, vlp);
 
-        IconButtonHandle btnCts = makeIconActionButton(
+        heroCtsBtn = makeIconActionButton(
                 VectorIcons.Icon.CIRCLE_SEARCH,
-                "圈选搜索",
+                "谷歌圈搜",
                 false, 13.5f, 16.5f);
-        btnCts.iconIv.setImageDrawable(VectorIcons.of(this, VectorIcons.Icon.CIRCLE_SEARCH, theme.accent, 16.5f));
-        btnCts.labelTv.setTextColor(theme.accent);
-        btnCts.container.setBackground(GlassUiKit.makeSoftPillBg(
+        heroCtsBtn.iconIv.setImageDrawable(VectorIcons.of(this, VectorIcons.Icon.CIRCLE_SEARCH, theme.accent, 16.5f));
+        heroCtsBtn.labelTv.setTextColor(theme.accent);
+        heroCtsBtn.container.setBackground(GlassUiKit.makeSoftPillBg(
                 this,
                 GlassUiKit.withAlpha(theme.accent, theme.dark ? 42 : 22),
                 GlassUiKit.withAlpha(theme.accent, theme.dark ? 96 : 66),
                 14f));
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, dp(45), 1f);
-        btnCts.container.setOnClickListener(v -> runTestTarget(Prefs.TARGET_CTS));
-        btnRow.addView(btnCts.container, clp);
+        heroCtsBtn.container.setOnClickListener(v -> runTestTarget(Prefs.TARGET_CTS));
+        heroCtsBtn.container.setVisibility(initialShowCts ? View.VISIBLE : View.GONE);
+        btnRow.addView(heroCtsBtn.container, clp);
 
-        // 精致折叠模型选择器（纯净中性 Inset 触发栏 + 2列规整网格）
-        List<AiTargetCatalog.AiItem> installed = AiTargetCatalog.installedQuickList(this);
-        List<AiTargetCatalog.AiItem> selectable = new ArrayList<>();
-        for (AiTargetCatalog.AiItem item : installed) {
-            if (!Prefs.TARGET_CTS.equals(item.id)) {
-                selectable.add(item);
-            }
-        }
+        // 精致折叠模型选择器（纯净中性 Inset 触发栏 + 2列规整网格，包含「谷歌圈搜」可供一键绑定手势/磁贴）
+        List<AiTargetCatalog.AiItem> selectable = AiTargetCatalog.installedQuickList(this);
 
         LinearLayout modelBar = new LinearLayout(this);
         modelBar.setOrientation(LinearLayout.HORIZONTAL);
@@ -862,13 +862,32 @@ public class MainActivity extends Activity implements LogStore.Listener {
         card.addView(heroStatusView, stLp);
     }
 
+    /**
+     * 仅在默认 AI 为 Google 语音 / Gemini 时于右侧并排显示「谷歌圈搜」副按钮；
+     * 若主按钮本身已是「谷歌圈搜」或非 Google 模型，则自动隐藏副按钮并将主按钮通栏放大。
+     */
+    private static boolean shouldShowSecondaryCtsButton(String targetId) {
+        return Prefs.TARGET_GOOGLE_VOICE.equals(targetId)
+                || Prefs.TARGET_GEMINI_APP.equals(targetId);
+    }
+
     private void syncPrimaryAiViews() {
         String primaryId = Prefs.getInterceptReplaceTarget(this);
         String shortName = AiTargetCatalog.shortName(primaryId);
+        boolean showCts = shouldShowSecondaryCtsButton(primaryId);
         if (heroPrimaryBtn != null) {
             heroPrimaryBtn.labelTv.setText(shortName);
             heroPrimaryBtn.iconIv.setImageDrawable(
                     VectorIcons.of(this, VectorIcons.iconForAiTarget(primaryId), theme.ctaText, 16.5f));
+            ViewGroup.LayoutParams rawLp = heroPrimaryBtn.container.getLayoutParams();
+            if (rawLp instanceof LinearLayout.LayoutParams) {
+                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) rawLp;
+                lp.rightMargin = showCts ? dp(8) : 0;
+                heroPrimaryBtn.container.setLayoutParams(lp);
+            }
+        }
+        if (heroCtsBtn != null) {
+            heroCtsBtn.container.setVisibility(showCts ? View.VISIBLE : View.GONE);
         }
         if (heroModelValueBadge != null) {
             heroModelValueBadge.setText(shortName);
@@ -1349,26 +1368,76 @@ public class MainActivity extends Activity implements LogStore.Listener {
     private void buildOfficialInterceptCard(LinearLayout parent) {
         LinearLayout card = addGlassCard(
                 parent,
-                "官方助手拦截替换",
-                "长按电源键唤起系统官方助手（" + oemProfile.officialAssistantName + "）时自动拦截并瞬间切到首选 AI",
+                "语音唤醒 · 国产助手拦截",
+                "喊「" + oemProfile.wakePhrase + "」或长按电源键唤起" + oemProfile.officialAssistantName + "时，自动检测拦截、释放麦克风并秒切首选 AI（无需音量键）",
                 null, null
         );
 
+        // 自动检测状态提示条
+        LinearLayout detectBanner = new LinearLayout(this);
+        detectBanner.setOrientation(LinearLayout.HORIZONTAL);
+        detectBanner.setGravity(Gravity.CENTER_VERTICAL);
+        detectBanner.setPadding(dp(11), dp(9), dp(11), dp(9));
+        detectBanner.setBackground(GlassUiKit.makeSoftPillBg(
+                this,
+                GlassUiKit.withAlpha(theme.accent, theme.dark ? 32 : 16),
+                GlassUiKit.withAlpha(theme.accent, theme.dark ? 82 : 52),
+                13f));
+        ImageView waveIc = new ImageView(this);
+        waveIc.setImageDrawable(VectorIcons.of(this, VectorIcons.Icon.WAVEFORM, theme.accent, 15f));
+        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(dp(15), dp(15));
+        wlp.rightMargin = dp(8);
+        detectBanner.addView(waveIc, wlp);
+
+        TextView detectTv = new TextView(this);
+        int detectedCount = oemProfile.detectedInstalledOfficialPkgs.size();
+        String detectMsg = detectedCount > 0
+                ? ("已自动检测 " + oemProfile.romName + " · 唤醒词「" + oemProfile.wakePhrase + "」（命中 " + detectedCount + " 个官方组件）")
+                : ("已适配 " + oemProfile.romName + " · 唤醒词「" + oemProfile.wakePhrase + "」（可点下方 15 秒语音捕捉精准录入）");
+        detectTv.setText(detectMsg);
+        detectTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        detectTv.setTypeface(Typeface.DEFAULT_BOLD);
+        detectTv.setTextColor(theme.accent);
+        detectBanner.addView(detectTv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        LinearLayout.LayoutParams dblp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dblp.bottomMargin = dp(8);
+        card.addView(detectBanner, dblp);
+
         addSwitchRow(card,
-                "拦截「" + oemProfile.officialAssistantName + "」启动",
-                "检测到官方助手弹出后自动退掉并拉起默认 AI",
+                "自动检测并拦截「" + oemProfile.officialAssistantName + "」",
+                "语音喊「" + oemProfile.wakePhrase + "」或长按电源键弹出时，自动退窗释麦并拉起默认 AI",
                 Prefs.isInterceptOfficialEnabled(this),
                 v -> {
                     Prefs.setInterceptOfficialEnabled(this, v);
-                    LogStore.info("官方助手拦截替换: " + (v ? "已开启" : "已关闭"));
+                    LogStore.info("语音唤醒/官方助手拦截: " + (v ? "已开启" : "已关闭"));
                     if (v && !AssistantSetupHelper.isAccessibilityEnabled(this)) {
                         toast("请先开启 GVoice Air 无障碍服务");
                     }
                 });
 
         addSwitchRow(card,
-                "Shizuku 强力压制官方界面",
-                "Shizuku 授权时自动 force-stop 官方助手减少闪屏",
+                "国产圈选自动换谷歌圈选",
+                "仅当默认 AI 为 Google / Gemini 时生效：触发本机「" + oemProfile.officialCircleName + "」自动拦截并切换为谷歌圈选",
+                Prefs.isInterceptCircleToGoogleEnabled(this),
+                v -> {
+                    Prefs.setInterceptCircleToGoogleEnabled(this, v);
+                    LogStore.info("国产圈选自动换谷歌圈选: " + (v ? "已开启" : "已关闭"));
+                    if (v && !AssistantSetupHelper.isAccessibilityEnabled(this)) {
+                        toast("请先开启 GVoice Air 无障碍服务");
+                    }
+                });
+
+        addSwitchRow(card,
+                "悬浮语音窗深度扫描（语音唤醒推荐）",
+                "捕获底部语音条 / 悬浮球 / 圈选遮罩等非全屏窗口，显著提升拦截命中率",
+                Prefs.isInterceptOverlayScanEnabled(this),
+                v -> Prefs.setInterceptOverlayScanEnabled(this, v));
+
+        addSwitchRow(card,
+                "Shizuku / Root 强力释麦与减闪屏",
+                "拦截瞬间 force-stop 国产助手，避免占用麦克风并显著减少闪屏",
                 Prefs.isInterceptForceStopWithShizuku(this),
                 v -> Prefs.setInterceptForceStopWithShizuku(this, v));
 
@@ -1396,7 +1465,7 @@ public class MainActivity extends Activity implements LogStore.Listener {
         crlp.topMargin = dp(10);
         card.addView(capRow, crlp);
 
-        TextView btnCap = makeGridActionButton("捕捉官方助手包名 (15秒)", false);
+        TextView btnCap = makeGridActionButton("自动捕捉语音/圈选包名 (15秒)", false);
         LinearLayout.LayoutParams b1 = new LinearLayout.LayoutParams(0, dp(40), 1f);
         btnCap.setOnClickListener(v -> {
             if (!AssistantSetupHelper.isAccessibilityEnabled(this)) {
@@ -1405,32 +1474,53 @@ public class MainActivity extends Activity implements LogStore.Listener {
                 return;
             }
             VolumeKeyAccessibilityService.startCaptureWindow(15000L, () -> mainHandler.post(this::refreshInterceptInfo));
-            toast("已开始捕捉：请长按电源键唤出一次官方助手再返回本页");
+            toast("已开始捕捉：请喊「" + oemProfile.wakePhrase + "」、长按电源键或触发一次「" + oemProfile.officialCircleName + "」");
             refreshInterceptInfo();
         });
         capRow.addView(btnCap, b1);
 
-        btnCaptureAdd = makeGridActionButton("加入拦截", true);
+        LinearLayout capActionRow = new LinearLayout(this);
+        capActionRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams carLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        carLp.topMargin = dp(8);
+        card.addView(capActionRow, carLp);
+
+        btnCaptureAdd = makeGridActionButton("加入语音拦截", true);
         btnCaptureAdd.setVisibility(View.GONE);
-        LinearLayout.LayoutParams b2 = new LinearLayout.LayoutParams(0, dp(40), 0.65f);
-        b2.leftMargin = dp(8);
+        LinearLayout.LayoutParams b2 = new LinearLayout.LayoutParams(0, dp(38), 1f);
+        b2.rightMargin = dp(8);
         btnCaptureAdd.setOnClickListener(v -> {
             String pkg = VolumeKeyAccessibilityService.getLastCapturedPkg();
             if (!pkg.isEmpty()) {
                 Prefs.addCustomInterceptPackage(this, pkg);
-                LogStore.ok("已将 [" + pkg + "] 加入官方助手拦截列表");
-                toast("已加入拦截: " + pkg);
+                LogStore.ok("已将 [" + pkg + "] 加入语音/官方助手拦截列表");
+                toast("已加入语音拦截: " + pkg);
                 refreshInterceptInfo();
             }
         });
-        capRow.addView(btnCaptureAdd, b2);
+        capActionRow.addView(btnCaptureAdd, b2);
+
+        btnCaptureAddCircle = makeGridActionButton("加入圈选替换", false);
+        btnCaptureAddCircle.setVisibility(View.GONE);
+        LinearLayout.LayoutParams b3 = new LinearLayout.LayoutParams(0, dp(38), 1f);
+        btnCaptureAddCircle.setOnClickListener(v -> {
+            String pkg = VolumeKeyAccessibilityService.getLastCapturedPkg();
+            if (!pkg.isEmpty()) {
+                Prefs.addCustomCirclePackage(this, pkg);
+                LogStore.ok("已将 [" + pkg + "] 加入国产圈选替换列表");
+                toast("已加入圈选替换: " + pkg);
+                refreshInterceptInfo();
+            }
+        });
+        capActionRow.addView(btnCaptureAddCircle, b3);
     }
 
     private void buildKeyBindingsCard(LinearLayout parent) {
         LinearLayout card = addGlassCard(
                 parent,
                 "实体按键手势",
-                "开启的手势统一唤起顶部默认 AI",
+                "点按 100% 原生调音量 · 唤起 AI 自动精准还原原音量（适配 150 级精细音量）",
                 "重置默认",
                 v -> resetAllKeyBindingsWithFeedback()
         );
@@ -1468,12 +1558,21 @@ public class MainActivity extends Activity implements LogStore.Listener {
                     LogStore.info("实体音量键总开关: " + (v ? "已开启" : "已关闭"));
                 });
 
-        // 可收起分项容器：包含全部 5 组音量键分开关与 2 条判定时长滑杆
+        // 可收起分项容器：包含音量调节开关、全部 5 组音量键分开关与 2 条判定时长滑杆
         volSubControlsBox = new LinearLayout(this);
         volSubControlsBox.setOrientation(LinearLayout.VERTICAL);
         volSubControlsBox.setVisibility(volEnabled ? View.VISIBLE : View.GONE);
         card.addView(volSubControlsBox, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        volAllowAdjustSwitch = addSwitchRow(volSubControlsBox,
+                "允许音量键正常调节音量",
+                "默认开启：点按原生调音量、唤起自动还原；关闭后，已开启手势的对应按键将不再调节音量",
+                Prefs.isVolumeKeyAdjustEnabled(this),
+                v -> {
+                    Prefs.setVolumeKeyAdjustEnabled(this, v);
+                    LogStore.info("允许音量键正常调节音量: " + (v ? "已开启" : "已关闭（对应按键不再调音量）"));
+                });
 
         addKeySlotPickerRow(volSubControlsBox, Prefs.SLOT_COMBO_BOTH, "同时按 音量+ 与 音量-");
         addKeySlotPickerRow(volSubControlsBox, Prefs.SLOT_LONG_UP, "长按 音量上键");
@@ -1601,6 +1700,9 @@ public class MainActivity extends Activity implements LogStore.Listener {
         boolean masterOn = Prefs.isVolumeTriggerEnabled(this);
         if (volMasterSwitch != null) {
             volMasterSwitch.setChecked(masterOn, true);
+        }
+        if (volAllowAdjustSwitch != null) {
+            volAllowAdjustSwitch.setChecked(Prefs.isVolumeKeyAdjustEnabled(this), true);
         }
         setVolSubControlsVisible(masterOn, false);
         for (Map.Entry<String, GlassUiKit.AppleSwitchView> e : slotSwitches.entrySet()) {
@@ -1775,11 +1877,13 @@ public class MainActivity extends Activity implements LogStore.Listener {
         LinearLayout card = addGlassCard(parent, "Google 底层通道与行为", "仅作用于 Google 语音与圈选搜索，其余所选 AI 会自动匹配悬浮语音或直达最佳入口", null, null);
 
         final String[] keys = {
-                Prefs.ENGINE_AUTO, Prefs.ENGINE_VIS_DIRECT, Prefs.ENGINE_VIS_SHIZUKU,
-                Prefs.ENGINE_SHIZUKU_KEY, Prefs.ENGINE_GOOGLE_INTENT, Prefs.ENGINE_GEMINI_DIRECT
+                Prefs.ENGINE_AUTO, Prefs.ENGINE_CS_SERVICE, Prefs.ENGINE_VIS_DIRECT,
+                Prefs.ENGINE_VIS_SHIZUKU, Prefs.ENGINE_SHIZUKU_KEY,
+                Prefs.ENGINE_GOOGLE_INTENT, Prefs.ENGINE_GEMINI_DIRECT
         };
-        final String[] row1Labels = {"自动智能", "VIS 直调", "VIS Shizuku"};
-        final String[] row2Labels = {"按键 219", "Google Intent", "Gemini 直达"};
+        final String[] row1Labels = {"自动智能", "CSService 15+", "VIS 直调"};
+        final String[] row2Labels = {"VIS Shizuku", "按键 219"};
+        final String[] row3Labels = {"Google Intent", "Gemini 直达"};
 
         String cur = Prefs.getEngineMode(this);
         int curIdx = 0;
@@ -1788,30 +1892,51 @@ public class MainActivity extends Activity implements LogStore.Listener {
         }
 
         final GlassUiKit.PillSegmentView seg1 = new GlassUiKit.PillSegmentView(this, theme, row1Labels, curIdx < 3 ? curIdx : -1);
-        final GlassUiKit.PillSegmentView seg2 = new GlassUiKit.PillSegmentView(this, theme, row2Labels, curIdx >= 3 ? curIdx - 3 : -1);
+        final GlassUiKit.PillSegmentView seg2 = new GlassUiKit.PillSegmentView(this, theme, row2Labels, (curIdx >= 3 && curIdx < 5) ? curIdx - 3 : -1);
+        final GlassUiKit.PillSegmentView seg3 = new GlassUiKit.PillSegmentView(this, theme, row3Labels, curIdx >= 5 ? curIdx - 5 : -1);
         final TextView engineHint = new TextView(this);
         engineHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
         engineHint.setTextColor(theme.accent);
         engineHint.setTypeface(Typeface.DEFAULT_BOLD);
         engineHint.setText("当前锁定：" + engineLabel(cur));
 
+        csProbeTv = new TextView(this);
+        csProbeTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        csProbeTv.setTextColor(theme.textSecondary);
+        csProbeTv.setLineSpacing(dp(2), 1f);
+        csProbeTv.setText(GoogleTriggerEngine.inspectContextualSearchStatus(this));
+
         seg1.setOnSelectListener(i -> {
             seg2.select(-1, false);
+            seg3.select(-1, false);
             Prefs.setEngineMode(this, keys[i]);
             engineHint.setText("当前锁定：" + engineLabel(keys[i]));
+            csProbeTv.setText(GoogleTriggerEngine.inspectContextualSearchStatus(this));
             LogStore.info("Google 通道设为: " + engineLabel(keys[i]));
         });
         seg2.setOnSelectListener(i -> {
             seg1.select(-1, false);
+            seg3.select(-1, false);
             Prefs.setEngineMode(this, keys[3 + i]);
             engineHint.setText("当前锁定：" + engineLabel(keys[3 + i]));
+            csProbeTv.setText(GoogleTriggerEngine.inspectContextualSearchStatus(this));
             LogStore.info("Google 通道设为: " + engineLabel(keys[3 + i]));
+        });
+        seg3.setOnSelectListener(i -> {
+            seg1.select(-1, false);
+            seg2.select(-1, false);
+            Prefs.setEngineMode(this, keys[5 + i]);
+            engineHint.setText("当前锁定：" + engineLabel(keys[5 + i]));
+            csProbeTv.setText(GoogleTriggerEngine.inspectContextualSearchStatus(this));
+            LogStore.info("Google 通道设为: " + engineLabel(keys[5 + i]));
         });
 
         card.addView(engineHint, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        card.addView(csProbeTv, topMarginLp(4));
         card.addView(seg1, topMarginLp(8));
         card.addView(seg2, topMarginLp(8));
+        card.addView(seg3, topMarginLp(8));
 
         addSwitchRow(card, "触发震动反馈", "唤起瞬间给予细腻线性微震确认",
                 Prefs.isVibrateEnabled(this), v -> Prefs.setVibrateEnabled(this, v));
@@ -2507,29 +2632,43 @@ public class MainActivity extends Activity implements LogStore.Listener {
 
     private void refreshInterceptInfo() {
         if (interceptPkgsText == null) return;
-        Set<String> all = oemProfile.allInterceptPackages(this);
-        StringBuilder sb = new StringBuilder("监听官方包名（自动适配 " + oemProfile.romName + "）：");
+        Set<String> allVoice = oemProfile.allInterceptPackages(this);
+        Set<String> allCircle = oemProfile.allCircleInterceptPackages(this);
+        StringBuilder sb = new StringBuilder("语音拦截包（" + oemProfile.romName + "）：");
         int i = 0;
-        for (String p : all) {
+        for (String p : allVoice) {
             if (i++ > 0) sb.append(", ");
             sb.append(p);
+        }
+        if (!allCircle.isEmpty()) {
+            sb.append("\n圈选替换包（").append(oemProfile.officialCircleName).append("）：");
+            int j = 0;
+            for (String p : allCircle) {
+                if (j++ > 0) sb.append(", ");
+                sb.append(p);
+            }
         }
         interceptPkgsText.setText(sb.toString());
 
         if (VolumeKeyAccessibilityService.isCapturing()) {
             captureStatusText.setVisibility(View.VISIBLE);
-            captureStatusText.setText("● 正在捕捉中… 请现在长按电源键唤出官方助手，再返回本页");
+            captureStatusText.setText("● 正在捕捉中… 请喊「" + oemProfile.wakePhrase + "」、长按电源键或触发一次「" + oemProfile.officialCircleName + "」，再返回本页");
             btnCaptureAdd.setVisibility(View.GONE);
+            if (btnCaptureAddCircle != null) btnCaptureAddCircle.setVisibility(View.GONE);
         } else {
             String cap = VolumeKeyAccessibilityService.getLastCapturedPkg();
             if (!cap.isEmpty()) {
                 captureStatusText.setVisibility(View.VISIBLE);
                 String cls = VolumeKeyAccessibilityService.getLastCapturedClass();
                 captureStatusText.setText("✓ 刚捕捉到窗口：" + cap + (cls.isEmpty() ? "" : ("\n" + cls)));
-                btnCaptureAdd.setVisibility(all.contains(cap) ? View.GONE : View.VISIBLE);
+                btnCaptureAdd.setVisibility(allVoice.contains(cap) ? View.GONE : View.VISIBLE);
+                if (btnCaptureAddCircle != null) {
+                    btnCaptureAddCircle.setVisibility(allCircle.contains(cap) ? View.GONE : View.VISIBLE);
+                }
             } else {
                 captureStatusText.setVisibility(View.GONE);
                 btnCaptureAdd.setVisibility(View.GONE);
+                if (btnCaptureAddCircle != null) btnCaptureAddCircle.setVisibility(View.GONE);
             }
         }
     }
@@ -2626,7 +2765,11 @@ public class MainActivity extends Activity implements LogStore.Listener {
 
             boolean assistReady = s.googleIsDefault
                     || s.currentAssistant.contains(AssistantSetupHelper.PKG_CHATGPT)
-                    || s.currentVoiceService.contains(AssistantSetupHelper.PKG_CHATGPT);
+                    || s.currentVoiceService.contains(AssistantSetupHelper.PKG_CHATGPT)
+                    || s.currentAssistant.contains(AssistantSetupHelper.PKG_MUSE)
+                    || s.currentVoiceService.contains(AssistantSetupHelper.PKG_MUSE)
+                    || s.currentAssistant.contains(AssistantSetupHelper.PKG_GROK)
+                    || s.currentVoiceService.contains(AssistantSetupHelper.PKG_GROK);
             setBadge(envAssistBadge, s.assistantShortName(), assistReady ? theme.ok : theme.warn);
 
             if (envRootBadge != null) {
@@ -2692,6 +2835,9 @@ public class MainActivity extends Activity implements LogStore.Listener {
                 } else {
                     setBadge(envBatteryBadge, KeepAliveService.isRunning() ? "保活运行 · 建议电池放行" : "受限（建议放行防断开）", theme.warn);
                 }
+            }
+            if (csProbeTv != null) {
+                csProbeTv.setText(GoogleTriggerEngine.inspectContextualSearchStatus(this));
             }
         } catch (Throwable e) {
             LogStore.warn("状态刷新异常: " + e.getMessage());
@@ -3057,6 +3203,7 @@ public class MainActivity extends Activity implements LogStore.Listener {
 
     private String engineLabel(String key) {
         switch (key) {
+            case Prefs.ENGINE_CS_SERVICE: return "CSService 圈选 (Android 15+ UID 0)";
             case Prefs.ENGINE_VIS_DIRECT: return "VIS 原生直调";
             case Prefs.ENGINE_VIS_SHIZUKU: return "VIS (Shizuku 代理)";
             case Prefs.ENGINE_SHIZUKU_KEY: return "Shizuku KEYCODE_ASSIST (219)";

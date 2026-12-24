@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.gvoice.air"
-    android:versionCode="190"
-    android:versionName="1.9.0">
+    android:versionCode="196"
+    android:versionName="1.9.6">
 
     <uses-sdk
         android:minSdkVersion="26"
@@ -41,6 +41,7 @@
         <package android:name="com.google.android.apps.bard" />
         <package android:name="com.google.ar.lens" />
         <package android:name="com.openai.chatgpt" />
+        <package android:name="com.facebook.aura" />
         <package android:name="com.anthropic.claude" />
         <package android:name="com.deepseek.chat" />
         <package android:name="ai.x.grok" />
@@ -58,22 +59,40 @@
         <package android:name="com.vivo.ai.copilot" />
         <package android:name="com.vivo.assistant" />
         <package android:name="com.vivo.aiengine" />
+        <package android:name="com.vivo.voicewakeup" />
+        <package android:name="com.vivo.contentcatcher" />
+        <package android:name="com.vivo.ai.vision" />
+        <package android:name="com.vivo.ai.circle" />
+        <package android:name="com.vivo.smartshot" />
         <package android:name="com.miui.voiceassist" />
+        <package android:name="com.miui.voicetrigger" />
+        <package android:name="com.miui.contentextension" />
         <package android:name="com.xiaomi.aiasst.service" />
+        <package android:name="com.xiaomi.aiasst.vision" />
         <package android:name="com.xiaomi.voiceassistant" />
         <package android:name="com.heytap.speechassist" />
         <package android:name="com.coloros.speechassist" />
         <package android:name="com.oplus.speechassist" />
         <package android:name="com.oppo.speechassist" />
+        <package android:name="com.oplus.breeno" />
+        <package android:name="com.coloros.directui" />
+        <package android:name="com.oplus.directui" />
+        <package android:name="com.heytap.directui" />
         <package android:name="com.hihonor.magicvoice" />
         <package android:name="com.hihonor.voiceassistant" />
+        <package android:name="com.hihonor.yoyo" />
+        <package android:name="com.hihonor.hitouch" />
+        <package android:name="com.hihonor.magictext" />
         <package android:name="com.huawei.vassistant" />
         <package android:name="com.huawei.hitouch" />
         <package android:name="com.huawei.hiassistant" />
+        <package android:name="com.huawei.voicewakeup" />
         <package android:name="com.samsung.android.bixby.agent" />
         <package android:name="com.samsung.android.bixby.wakeup" />
         <package android:name="com.meizu.voiceassistant" />
         <package android:name="com.meizu.ai.assistant" />
+        <package android:name="com.meizu.aicy.vision" />
+        <package android:name="com.meizu.contentextension" />
         <package android:name="cn.nubia.voiceassistant" />
         <package android:name="com.zte.voiceassistant" />
         <package android:name="com.zui.voiceassistant" />

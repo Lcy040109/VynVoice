@@ -26,8 +26,64 @@ public final class ChangelogRegistry {
 
     private static final List<Release> RELEASES = Arrays.asList(
             new Release(
-                    "v1.9.0",
+                    "v1.9.6",
                     "最新正式版",
+                    "模型列表新增「谷歌圈搜」独立选项 · 主按钮智能去重通栏放大",
+                    Arrays.asList(
+                            "首页「默认 AI 模型」展开网格直接加入「谷歌圈搜」胶囊，可直接将默认 AI、音量键手势、语音拦截与快捷磁贴一键设为谷歌圈搜。",
+                            "当默认 AI 已选「谷歌圈搜」时自动隐藏右侧重复副按钮并将主按钮通栏拉满；选 Google 语音 / Gemini 时并排展示「谷歌圈搜」；选非 Google 模型时隐藏并通栏拉满。"
+                    )
+            ),
+            new Release(
+                    "v1.9.5",
+                    "国产圈选替换版",
+                    "国产圈选自动换谷歌圈选 · 全品牌圈搜/识屏精准识别与一键捕捉",
+                    Arrays.asList(
+                            "新增「国产圈选自动换谷歌圈选」（默认开启，仅当默认 AI 为 Google 语音 / Gemini / 谷歌圈选时生效）：触发本机自带圈选或识屏（OriginOS 小V圈搜 / HyperOS 超级小爱圈屏·传送门 / ColorOS 小布识屏 / HarmonyOS 智慧识屏 / MagicOS YOYO 识屏 / Flyme Aicy 识屏）时，自动退掉国产遮罩层并无缝切换为谷歌圈选（Circle to Search），绝不误拦正常截屏与录屏。",
+                            "自动捕捉模式升级支持「加入语音拦截」与「加入圈选替换」双按钮，遇到新版 ROM 改包名时 15 秒一键录入即可生效。"
+                    )
+            ),
+            new Release(
+                    "v1.9.4",
+                    "音量键自选与通栏布局版",
+                    "音量键自由调节开关 · 非谷歌模型主按钮通栏放大 · 150 级精细音量精准还原",
+                    Arrays.asList(
+                            "实体按键手势新增「允许音量键正常调节音量」自选开关（默认开启）：开启时点按 100% 原生调音量，唤起 AI 后自动适配 OriginOS / HyperOS / ColorOS 150 级精细音量精准还原（含 Shizuku/Root 兜底）；关闭后已开启手势的对应按键彻底不调节音量、不弹音量条。",
+                            "首页快捷按钮按所选模型自适应排布：选中 Google 语音 / Gemini 时并排显示「谷歌圈选」；切换为非 Google 模型（ChatGPT / Muse / Grok / Claude 等）时自动隐藏「谷歌圈选」并将左侧主按钮通栏拉满。"
+                    )
+            ),
+            new Release(
+                    "v1.9.3",
+                    "语音唤醒拦截与 Grok 修复版",
+                    "国产语音助手唤醒自动拦截 · Grok 精准路由与语音直达",
+                    Arrays.asList(
+                            "新增「语音唤醒 · 国产助手自动拦截」并提升至功能页核心位：喊本机自带唤醒词（小V小V / 小爱同学 / 小布小布 / 你好YOYO / 小艺小艺等）或长按电源键时，通过悬浮语音窗口深度扫描（TYPE_WINDOWS_CHANGED + InteractiveWindows）自动检测并拦截国产助手，瞬时音频焦点脉冲 + Shizuku/Root 强力释麦后无缝转接所选 AI，无需再依赖音量键。",
+                            "彻底修复选中 Grok 时误调用 Google 语音的问题：修正桌面快捷入口（QuickTriggerActivity）、Root 默认助理写入（RootSystemPatcher）与 Shizuku 自动恢复（GVoiceShizukuProvider）对第三方 AI 的硬编码覆盖，新增「Grok 语音对话」多级直达引擎并保留「Grok」主界面快捷入口。"
+                    )
+            ),
+            new Release(
+                    "v1.9.2",
+                    "Meta Muse 适配版",
+                    "新增 Meta Muse（语音对话 & 主界面）全链路适配与多级语音直达引擎",
+                    Arrays.asList(
+                            "多 AI 生态正式新增 Meta Muse（com.facebook.aura），提供「Muse 语音对话」与「Muse 文字对话」双目标选项，自动联动默认 AI 卡片、官方助手拦截替换、5 组实体音量键手势与控制中心快捷磁贴。",
+                            "为「Muse 语音对话」打造四级智能语音直达引擎：优先探测系统助理入口（VoiceInteractionService / ACTION_ASSIST）与标准语音指令（ACTION_VOICE_COMMAND），再动态探测导出/Root 私有语音 Activity；若未暴露外部语音入口，则必达拉起 Muse 主界面，并在无障碍已开启时触发 4.5 秒一次性安全语音按钮自动点击（内置已在通话防误挂保护，不匹配时自动回落主界面并输出候选按钮诊断日志）。",
+                            "同步完善默认数字助理识别与 Root / Shizuku 通道对 Muse 的兼容判断，绝不在未声明系统助理能力时误改系统默认助理。"
+                    )
+            ),
+            new Release(
+                    "v1.9.1",
+                    "原生圈选增强版",
+                    "Android 15+ CSService 原生圈选直通 · VIS 冷启动重绑退避重试",
+                    Arrays.asList(
+                            "新增 Android 15–17 原生 ContextualSearchManager（CSService）圈选通道：当系统已注册 contextual_search 且具备 UID 0（Root 模式或 Root 版 Shizuku）时，触发圈选搜索无需热切默认数字助理、无 180ms 延迟与边闪；若厂商默认包为空或非 Google，自动执行 5 秒临时覆写（cmd contextual_search set temporary-package），零系统文件修改、到期自动还原。",
+                            "全面升级免 Root / Shizuku 场景的 VIS 唤起稳定性：新增后台被杀冷启动重绑退避重试机制（第 1 次返回 false 触发系统重新绑定 VIS 后，短延迟 220ms/300ms 自动补试），显著降低被国产 ROM 杀后台后误降级成 Google Lens 的概率。",
+                            "设置页「Google 底层通道与行为」新增 CSService 15+ 手动通道与本机 contextual_search 实时探测状态条，并同步输出至实时诊断日志方便真机排查。"
+                    )
+            ),
+            new Release(
+                    "v1.9.0",
+                    "液态玻璃与 Root 重设计版",
                     "SIM Air 鲜活蓝河液态玻璃配色 · Root 系统层模式全面重设计",
                     Arrays.asList(
                             "参考 SIM Air 视觉体系全面升级鲜活色彩与高通透液态玻璃：背景升级为清爽鲜活的「蓝河晴空 + 冰川青蓝 + 翡翠薄荷」环境光池（零廉价蓝紫），大幅提升液态玻璃通透折射对比度与外圈晶亮高光，让液态玻璃(72%)与磨砂玻璃(65%)质感肉眼鲜明可见。",

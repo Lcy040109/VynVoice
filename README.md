@@ -6,11 +6,11 @@
 <p align="center">
   <a href="https://github.com/ken-0819/GVoice-Air/releases/latest"><img alt="最新版本" src="https://img.shields.io/github/v/release/ken-0819/GVoice-Air?style=flat-square&amp;color=0071E3"></a>
   <img alt="Android 8.0 - 17" src="https://img.shields.io/badge/Android-8.0%20--%2017-1E8E3E?style=flat-square">
-  <img alt="APK 体积" src="https://img.shields.io/badge/APK-~226%20KB-1A1D26?style=flat-square">
+  <img alt="APK 体积" src="https://img.shields.io/badge/APK-~246%20KB-1A1D26?style=flat-square">
   <a href="LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/License-Apache--2.0-5D6472?style=flat-square"></a>
 </p>
 <p align="center">
-  <a href="https://github.com/ken-0819/GVoice-Air/releases/download/v1.9.0/GVoice-Air-1.9.0.apk"><strong>下载 v1.9.0 APK</strong></a> ·
+  <a href="https://github.com/ken-0819/GVoice-Air/releases/download/v1.9.6/GVoice-Air-1.9.6.apk"><strong>下载 v1.9.6 APK</strong></a> ·
   <a href="https://github.com/ken-0819/GVoice-Air/releases">全部版本</a> ·
   <a href="https://github.com/ken-0819/GVoice-Air/issues">反馈问题</a>
 </p>
@@ -19,29 +19,31 @@
 
 在国产 Android 系统（OriginOS、HyperOS、ColorOS、HarmonyOS / MagicOS 等）上，长按电源键通常被锁死在厂商自带语音助手（蓝心小V、小爱同学、小布、YOYO、小艺等），很难像海外机一样顺手唤起 **Google 语音 / Gemini 浮层**、**圈选搜索（Circle to Search）** 或 **ChatGPT 悬浮语音球**。
 
-**GVoice Air** 采用纯 Java 原生自绘界面，零第三方 UI 框架依赖，安装包仅约 **226 KB**。它既可以在**免 Root + 无线调试（Shizuku）**下直接打通默认数字助理、双悬浮语音球热切与实体音量键无冲突唤起，也提供可选的 **Root 系统层模式**，让已 Root 设备从系统层一步到位修改电源键与默认助理。
+**GVoice Air** 采用纯 Java 原生自绘界面，零第三方 UI 框架依赖，安装包仅约 **246 KB**。它既可以在**免 Root + 无线调试（Shizuku）**下直接打通默认数字助理、双悬浮语音球热切与实体音量键无冲突唤起，也提供可选的 **Root 系统层模式**，让已 Root 设备从系统层一步到位修改电源键与默认助理。
 
 ---
 
 ## 核心功能
 
 ### 1. 多 AI 快捷唤起与双悬浮球热切
-- **Google 语音 / Gemini 浮层**：四层自动降级触发引擎（`VIS 原生直调` → `VIS Shizuku 代理` → `KEYCODE_ASSIST 219` → `Google Voice / Gemini Direct Intent`）。
-- **Google 圈选搜索（Circle to Search）**：通过 `VIS omni.entry_point=1` 原生拉起圈选搜索，不支持时自动兜底 Google Lens。
+- **Google 语音 / Gemini 浮层**：四层自动降级触发引擎（`VIS 原生直调（含后台冷启动重绑退避重试）` → `VIS Shizuku 代理` → `KEYCODE_ASSIST 219` → `Google Voice / Gemini Direct Intent`）。
+- **Google 圈选搜索（Circle to Search）**：Android 15–17 具备 UID 0 时优先走原生 `CSService (ContextualSearchManager)` 免切默认助理直通（支持 5 秒临时目标包覆写），其余场景无缝走 `VIS omni.entry_point=1`（含重绑重试）并兜底 Google Lens。
 - **ChatGPT 透明悬浮语音球热切**：授权 Shizuku 或 Root 时，触发「ChatGPT 语音」自动毫秒级热切系统默认数字助理至 ChatGPT 并弹出悬浮语音球；下次唤起 Google 语音或圈选搜索时自动无感切回 Google，无需手动反复切换。
-- **扩展多 AI 生态**：内置支持 **Claude、DeepSeek、Grok、豆包 / 小豆、Operit AI、Kimi、Perplexity、通义千问 / Qwen、腾讯元宝、Microsoft Copilot**，并在后台唤起时自动走 Root / Shizuku `am start` 与 Android 14–17 BAL 放行。
+- **Meta Muse 语音多级直达**：新增 **Muse 语音对话 / Muse 文字对话**（`com.facebook.aura`），按「系统助理 VIS/ASSIST → `ACTION_VOICE_COMMAND` → 动态语音 Activity / Root 穿透 → 主界面 + 4.5s 无障碍安全自动点语音（带已在通话防误挂保护）」四级自动降级。
+- **扩展多 AI 生态**：内置支持 **Meta Muse、Claude、DeepSeek、Grok、豆包 / 小豆、Operit AI、Kimi、Perplexity、通义千问 / Qwen、腾讯元宝、Microsoft Copilot**，并在后台唤起时自动走 Root / Shizuku `am start` 与 Android 14–17 BAL 放行。
 - **全局联动**：顶部默认 AI 切换后，主界面快捷按钮、官方助手拦截目标、实体音量键手势与系统控制中心快捷磁贴自动同步。
 
-### 2. 官方助手拦截替换与可选 Root 系统层模式
-- **免 Root 官方助手拦截**：监听系统官方语音助手弹窗，长按电源键弹出官方助手时自动退掉并瞬间拉起首选 AI，支持 15 秒窗口包名捕捉与 Shizuku `force-stop` 减少闪屏。
+### 2. 语音唤醒拦截（借道国产语音助手）与可选 Root 系统层模式
+- **国产圈选自动换谷歌圈选**：当默认 AI 设为 Google / Gemini 时，触发本机自带圈选/识屏（小V圈搜、超级小爱圈屏/传送门、小布识屏、智慧识屏、YOYO 识屏等）自动退掉国产遮罩并无缝切换为 Google 圈选搜索（内置防正常截屏/录屏误触，支持 15 秒自定义捕捉录入）。
+- **语音唤醒 & 官方助手自动拦截（无需音量键）**：自动识别本机 ROM 唤醒词（小V小V / 小爱同学 / 小布小布 / 你好 YOYO / 小艺小艺等）与官方助手包名，结合悬浮语音窗口深度扫描（`TYPE_WINDOWS_CHANGED` + InteractiveWindows）在喊出国产语音助手或长按电源键的瞬间自动退窗、抢占瞬时音频焦点释放麦克风（支持 Shizuku / Root `force-stop` 秒清占麦与闪屏），随即无感转接首选 AI；支持 15 秒语音唤醒/电源键窗口自动捕捉。
 - **Root 模式（可选，支持 Magisk / KernelSU / APatch）**：
   - 实时三格诊断仪表条（提权通道 / 电源键策略 / 系统快照）与一键 `su` 自检；
   - 支持自由选择长按电源键策略（`直唤默认 AI` 或 `仅改默认助理、保留原厂电源键`），UID 0 直接写入 `ROLE_ASSISTANT`、`assistant` / `voice_interaction_service` 及各品牌电源键配置；
   - 可逆冻结 / 恢复本机自带官方语音助手（仅使用 `pm disable-user`，不删包、不触碰底层系统 AI 引擎）；
   - 首次修改前自动备份系统原始键值，支持随时一键无损还原。
 
-### 3. 原生放行实体音量键手势与全品牌冲突避让
-- **点按 100% 原生放行**：重构后的对称音量键状态机在按下首帧放行给系统，点按音量上/下键始终保持系统原生步进与零延迟体验，绝不卡死音量条；仅在按住达到设定时长（默认 `480ms`）后触发 AI，并在正常响铃/媒体模式下静默恢复原音量（绝不破坏静音/震动状态）。
+### 3. 原生放行实体按键手势与全品牌 150 级音量精准还原
+- **点按 100% 原生放行 + 唤起自动精准还原**：普通点按音量上/下键始终 100% 原生放行（Android 8–17 绝不失效）；触发 AI 与松手后通过多拍异步精准还原（全面适配 OriginOS / HyperOS / ColorOS 150 级精细音量，支持 Shizuku / Root 兜底还原）自动把音量静默恢复至按下前原值，绝不干扰静音/震动状态。
 - **5 组独立手势**：支持「同时按音量±」「长按音量+」「长按音量-」「双击音量+」「双击音量-」，关闭总开关后自动收起分项并将音量键完全交还系统。
 - **全品牌自动识别与避让**：自动识别息屏快拍/手电筒、电源+音量- 截屏、锁屏、相机快门、来电/通话与媒体播放场景并自动避让。
 

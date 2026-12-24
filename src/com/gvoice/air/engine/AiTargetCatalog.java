@@ -8,7 +8,7 @@ import java.util.List;
 
 /**
  * 多 AI 生态目标目录：
- * 支持 Google 语音 / 圈选搜索 / Gemini / ChatGPT (语音&对话) / Claude / DeepSeek / Grok /
+ * 支持 Google 语音 / 圈选搜索 / Gemini / ChatGPT (语音&对话) / Muse (语音&对话) / Claude / DeepSeek / Grok /
  * 豆包(小豆) / Operit AI / Kimi / Perplexity / 通义千问 / 腾讯元宝 / Copilot。
  */
 public final class AiTargetCatalog {
@@ -59,8 +59,8 @@ public final class AiTargetCatalog {
             new AiItem(Prefs.TARGET_GOOGLE_VOICE, "Google 语音 / Gemini 浮层", "Google 语音",
                     "四层引擎智能唤起 Google 语音或 Gemini 浮层",
                     Arrays.asList(AssistantSetupHelper.PKG_GOOGLE, AssistantSetupHelper.PKG_GEMINI), true, true),
-            new AiItem(Prefs.TARGET_CTS, "Google 圈选搜索 (CTS)", "圈选搜索",
-                    "直接唤起 Circle to Search 圈选屏幕内容",
+            new AiItem(Prefs.TARGET_CTS, "谷歌圈搜 (Circle to Search)", "谷歌圈搜",
+                    "直接唤起 Google 圈选搜索识屏",
                     Arrays.asList(AssistantSetupHelper.PKG_GOOGLE), true, false),
             new AiItem(Prefs.TARGET_GEMINI_APP, "Gemini 独立应用", "Gemini",
                     "直接打开 Google Gemini App 对话/语音",
@@ -71,15 +71,24 @@ public final class AiTargetCatalog {
             new AiItem(Prefs.TARGET_CHATGPT_CHAT, "ChatGPT 文字对话", "ChatGPT",
                     "快速打开 ChatGPT 应用",
                     Arrays.asList("com.openai.chatgpt"), false, false),
+            new AiItem(Prefs.TARGET_MUSE_VOICE, "Muse 语音对话", "Muse 语音",
+                    "多级探测直达 Meta Muse 语音通话（不可用时自动兜底进主界面）",
+                    Arrays.asList(AssistantSetupHelper.PKG_MUSE), false, true),
+            new AiItem(Prefs.TARGET_MUSE, "Muse 文字对话", "Muse",
+                    "快速打开 Meta Muse 主界面",
+                    Arrays.asList(AssistantSetupHelper.PKG_MUSE), false, false),
             new AiItem(Prefs.TARGET_CLAUDE, "Claude", "Claude",
                     "快速打开 Anthropic Claude",
                     Arrays.asList("com.anthropic.claude"), false, false),
             new AiItem(Prefs.TARGET_DEEPSEEK, "DeepSeek", "DeepSeek",
                     "快速打开 DeepSeek 对话",
                     Arrays.asList("com.deepseek.chat"), false, false),
-            new AiItem(Prefs.TARGET_GROK, "Grok", "Grok",
-                    "快速打开 xAI Grok（支持语音与对话）",
+            new AiItem(Prefs.TARGET_GROK_VOICE, "Grok 语音对话", "Grok 语音",
+                    "多级探测直达 xAI Grok 语音模式（支持默认助理热切与兜底进主界面）",
                     Arrays.asList("ai.x.grok", "ai.x.grok.bot"), false, true),
+            new AiItem(Prefs.TARGET_GROK, "Grok", "Grok",
+                    "快速打开 xAI Grok 应用主界面",
+                    Arrays.asList("ai.x.grok", "ai.x.grok.bot"), false, false),
             new AiItem(Prefs.TARGET_DOUBAO, "豆包 / 小豆", "豆包",
                     "自动兼容豆包与小豆客户端",
                     Arrays.asList("com.larus.nova", "com.larus.doubaom"), false, true),

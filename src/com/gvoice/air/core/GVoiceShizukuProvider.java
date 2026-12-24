@@ -2,6 +2,7 @@ package com.gvoice.air.core;
 
 import android.content.Context;
 import android.os.Bundle;
+import com.gvoice.air.engine.AiTargetCatalog;
 import com.gvoice.air.engine.AssistantSetupHelper;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -45,13 +46,16 @@ public class GVoiceShizukuProvider extends ShizukuProvider {
                         Thread.sleep(600);
                         if (!ShizukuBridge.isGranted()) return;
                         String preferred = Prefs.getInterceptReplaceTarget(appCtx);
-                        if (Prefs.TARGET_CHATGPT_VOICE.equals(preferred)
-                                && AssistantSetupHelper.hasPkg(appCtx, AssistantSetupHelper.PKG_CHATGPT)) {
-                            if (!AssistantSetupHelper.isPackageDefaultAssistant(appCtx, AssistantSetupHelper.PKG_CHATGPT)) {
-                                LogStore.info("检测到 Shizuku 就绪且首选为 ChatGPT 语音，自动保持 ChatGPT 默认助理…");
-                                AssistantSetupHelper.switchDefaultAssistantPrivileged(appCtx, AssistantSetupHelper.PKG_CHATGPT);
+                        AiTargetCatalog.AiItem prefItem = AiTargetCatalog.find(preferred);
+                        if (!prefItem.systemBuiltIn && !Prefs.TARGET_NONE.equals(preferred)) {
+                            String prefPkg = prefItem.findInstalledPackage(appCtx);
+                            if (!prefPkg.isEmpty() && AssistantSetupHelper.supportsSystemAssistant(appCtx, prefPkg)) {
+                                if (!AssistantSetupHelper.isPackageDefaultAssistant(appCtx, prefPkg)) {
+                                    LogStore.info("检测到 Shizuku 就绪且首选为 " + prefItem.shortName + "，自动保持该 AI 为默认助理…");
+                                    AssistantSetupHelper.switchDefaultAssistantPrivileged(appCtx, prefPkg);
+                                }
+                                return;
                             }
-                            return;
                         }
                         if (!AssistantSetupHelper.isGoogleDefaultAssistant(appCtx)) {
                             LogStore.info("检测到 Shizuku 就绪且默认助理非 Google，自动恢复中…");

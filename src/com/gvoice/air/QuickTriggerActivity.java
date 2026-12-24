@@ -24,9 +24,9 @@ public class QuickTriggerActivity extends Activity {
             targetId = Prefs.TARGET_CTS;
         } else if (ACTION_TRIGGER_TARGET.equals(action)) {
             targetId = getIntent().getStringExtra(EXTRA_TARGET_ID);
-            if (targetId == null || targetId.isEmpty()) targetId = Prefs.TARGET_GOOGLE_VOICE;
+            if (targetId == null || targetId.isEmpty()) targetId = Prefs.getInterceptReplaceTarget(this);
         } else {
-            targetId = Prefs.TARGET_GOOGLE_VOICE;
+            targetId = Prefs.getInterceptReplaceTarget(this);
         }
         final String finalTargetId = targetId;
         final String src = fromTile ? "快捷磁贴" : "快捷入口";

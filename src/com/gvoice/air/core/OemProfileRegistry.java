@@ -44,7 +44,10 @@ public final class OemProfileRegistry {
         public final String romName;
         public final String brandGroup;
         public final String officialAssistantName;
+        public final String wakePhrase;
+        public final String officialCircleName;
         public final List<String> officialAssistantPkgs;
+        public final List<String> officialCirclePkgs;
         /** Root 模式「冻结官方助手」允许安全禁用的包名（严格排除 aiengine 等底层框架） */
         public final List<String> safeFreezeAssistantPkgs;
         public final List<String> detectedInstalledOfficialPkgs;
@@ -55,7 +58,9 @@ public final class OemProfileRegistry {
 
         public OemProfile(
                 String romFamily, String romName, String brandGroup, String officialAssistantName,
-                List<String> officialAssistantPkgs, List<String> safeFreezeAssistantPkgs,
+                String wakePhrase, String officialCircleName,
+                List<String> officialAssistantPkgs, List<String> officialCirclePkgs,
+                List<String> safeFreezeAssistantPkgs,
                 List<String> detectedInstalledOfficialPkgs,
                 String oemSummary, boolean systemA11yVolumeShortcutOn,
                 Map<String, SlotAdvice> slotAdvices, Map<String, String> defaultSlotTargets) {
@@ -63,7 +68,10 @@ public final class OemProfileRegistry {
             this.romName = romName;
             this.brandGroup = brandGroup;
             this.officialAssistantName = officialAssistantName;
+            this.wakePhrase = wakePhrase;
+            this.officialCircleName = officialCircleName;
             this.officialAssistantPkgs = Collections.unmodifiableList(officialAssistantPkgs);
+            this.officialCirclePkgs = Collections.unmodifiableList(officialCirclePkgs);
             this.safeFreezeAssistantPkgs = Collections.unmodifiableList(safeFreezeAssistantPkgs);
             this.detectedInstalledOfficialPkgs = Collections.unmodifiableList(detectedInstalledOfficialPkgs);
             this.oemSummary = oemSummary;
@@ -87,6 +95,12 @@ public final class OemProfileRegistry {
             all.addAll(Prefs.getCustomInterceptPackages(ctx));
             return all;
         }
+
+        public Set<String> allCircleInterceptPackages(Context ctx) {
+            Set<String> all = new LinkedHashSet<>(officialCirclePkgs);
+            all.addAll(Prefs.getCustomCirclePackages(ctx));
+            return all;
+        }
     }
 
     private OemProfileRegistry() {}
@@ -101,18 +115,29 @@ public final class OemProfileRegistry {
         Map<String, String> defs = new HashMap<>();
 
         String assistName;
+        String wakePhrase;
+        String circleName = "系统圈选/识屏";
         List<String> assistPkgs;
+        List<String> circlePkgs = Collections.emptyList();
         List<String> safeFreezePkgs;
         String summary;
 
         if ("OriginOS".equals(fam) || "FuntouchOS".equals(fam)) {
             boolean isFuntouch = "FuntouchOS".equals(fam);
             assistName = isFuntouch ? "Jovi / 系统语音助手" : "蓝心小V / Jovi";
+            wakePhrase = isFuntouch ? "Hi Jovi" : "小V小V";
+            circleName = isFuntouch ? "Jovi 智慧识屏" : "小V圈搜 / 蓝心识屏";
             assistPkgs = Arrays.asList(
                     "com.vivo.agent",
                     "com.vivo.ai.copilot",
                     "com.vivo.assistant",
+                    "com.vivo.voicewakeup",
                     "com.vivo.aiengine"
+            );
+            circlePkgs = Arrays.asList(
+                    "com.vivo.contentcatcher",
+                    "com.vivo.ai.vision",
+                    "com.vivo.ai.circle"
             );
             // 严格排除 com.vivo.aiengine，避免影响系统其他 AI 能力
             safeFreezePkgs = Arrays.asList(
@@ -150,10 +175,17 @@ public final class OemProfileRegistry {
 
         } else if ("HyperOS".equals(fam)) {
             assistName = "超级小爱 / 小爱同学";
+            wakePhrase = "小爱同学";
+            circleName = "超级小爱圈屏 / 传送门";
             assistPkgs = Arrays.asList(
                     "com.miui.voiceassist",
+                    "com.miui.voicetrigger",
                     "com.xiaomi.aiasst.service",
                     "com.xiaomi.voiceassistant"
+            );
+            circlePkgs = Arrays.asList(
+                    "com.xiaomi.aiasst.vision",
+                    "com.miui.contentextension"
             );
             safeFreezePkgs = Arrays.asList(
                     "com.miui.voiceassist",
@@ -179,11 +211,19 @@ public final class OemProfileRegistry {
 
         } else if ("ColorOS".equals(fam)) {
             assistName = "小布助手 (Breeno)";
+            wakePhrase = "小布小布";
+            circleName = "小布识屏 / 圈搜";
             assistPkgs = Arrays.asList(
                     "com.heytap.speechassist",
                     "com.coloros.speechassist",
                     "com.oplus.speechassist",
-                    "com.oppo.speechassist"
+                    "com.oppo.speechassist",
+                    "com.oplus.breeno"
+            );
+            circlePkgs = Arrays.asList(
+                    "com.coloros.directui",
+                    "com.oplus.directui",
+                    "com.heytap.directui"
             );
             safeFreezePkgs = assistPkgs;
             boolean oppoCamOn = probeAnyEnabled(ctx, "oplus_double_press_volume_down", "quick_launch_camera");
@@ -206,9 +246,14 @@ public final class OemProfileRegistry {
         } else if ("HarmonyOS".equals(fam) || "MagicOS".equals(fam)) {
             boolean isHonor = "MagicOS".equals(fam);
             assistName = isHonor ? "YOYO 助理" : "小艺 (Celia)";
+            wakePhrase = isHonor ? "你好 YOYO" : "小艺小艺";
+            circleName = isHonor ? "YOYO 识屏 / 任意门" : "小艺智慧识屏";
             assistPkgs = isHonor
-                    ? Arrays.asList("com.hihonor.magicvoice", "com.hihonor.voiceassistant", "com.huawei.vassistant")
-                    : Arrays.asList("com.huawei.vassistant", "com.huawei.hitouch", "com.huawei.hiassistant");
+                    ? Arrays.asList("com.hihonor.magicvoice", "com.hihonor.voiceassistant", "com.hihonor.yoyo", "com.huawei.vassistant")
+                    : Arrays.asList("com.huawei.vassistant", "com.huawei.hiassistant", "com.huawei.voicewakeup");
+            circlePkgs = isHonor
+                    ? Arrays.asList("com.hihonor.hitouch", "com.hihonor.magictext", "com.huawei.hitouch")
+                    : Arrays.asList("com.huawei.hitouch");
             safeFreezePkgs = isHonor
                     ? Arrays.asList("com.hihonor.magicvoice", "com.hihonor.voiceassistant")
                     : Arrays.asList("com.huawei.vassistant", "com.huawei.hiassistant");
@@ -228,6 +273,7 @@ public final class OemProfileRegistry {
 
         } else if ("OneUI".equals(fam)) {
             assistName = "Bixby";
+            wakePhrase = "Hi Bixby";
             assistPkgs = Arrays.asList("com.samsung.android.bixby.agent", "com.samsung.android.bixby.wakeup");
             safeFreezePkgs = assistPkgs;
             summary = "已识别三星 " + dev.romName + "：侧键承担相机快启，音量键较宽松；已内置截屏与 3 秒无障碍防冲突。";
@@ -246,7 +292,10 @@ public final class OemProfileRegistry {
 
         } else if ("Flyme".equals(fam)) {
             assistName = "Aicy 语音";
+            wakePhrase = "你好 Aicy";
+            circleName = "Aicy 识屏";
             assistPkgs = Arrays.asList("com.meizu.voiceassistant", "com.meizu.ai.assistant");
+            circlePkgs = Arrays.asList("com.meizu.aicy.vision", "com.meizu.contentextension");
             safeFreezePkgs = assistPkgs;
             summary = "已识别魅族 " + dev.romName + "：音量键冲突少，已适配 Aicy 拦截与截屏/息屏避让。";
 
@@ -254,6 +303,7 @@ public final class OemProfileRegistry {
 
         } else if ("MyOS".equals(fam)) {
             assistName = "星云 AI / 小兴语音";
+            wakePhrase = "你好小兴";
             assistPkgs = Arrays.asList("cn.nubia.voiceassistant", "com.zte.voiceassistant");
             safeFreezePkgs = assistPkgs;
             summary = "已识别 " + dev.brandGroup + " " + dev.romName + "：已隔离游戏肩键/侧滑键，音量键已配置截屏与息屏保护。";
@@ -262,6 +312,7 @@ public final class OemProfileRegistry {
 
         } else if ("ZUI".equals(fam)) {
             assistName = "天禧 AI / 乐语音";
+            wakePhrase = "你好小天";
             assistPkgs = Arrays.asList("com.zui.voiceassistant", "com.lenovo.voiceassistant", "com.motorola.motoassistant");
             safeFreezePkgs = assistPkgs;
             summary = "已识别 " + dev.brandGroup + " " + dev.romName + "：音量键布局宽松，兼容手势快启与截屏防误触。";
@@ -270,6 +321,7 @@ public final class OemProfileRegistry {
 
         } else if ("NothingOS".equals(fam)) {
             assistName = "系统助手 / Essential";
+            wakePhrase = "系统语音唤醒";
             assistPkgs = Arrays.asList("com.nothing.smartcenter");
             safeFreezePkgs = Collections.emptyList();
             summary = "已识别 Nothing " + dev.romName + "：接近原生 Android 键位，兼容侧边快捷键与标准截屏避让。";
@@ -278,6 +330,7 @@ public final class OemProfileRegistry {
 
         } else if ("ZenUI".equals(fam)) {
             assistName = "系统语音助手";
+            wakePhrase = "系统语音唤醒";
             assistPkgs = Collections.emptyList();
             safeFreezePkgs = Collections.emptyList();
             summary = "已识别华硕 " + dev.romName + "：兼容 AirTriggers 肩键与音量键独立映射。";
@@ -286,6 +339,7 @@ public final class OemProfileRegistry {
 
         } else if ("XperiaUI".equals(fam)) {
             assistName = "系统语音助手";
+            wakePhrase = "系统语音唤醒";
             assistPkgs = Collections.emptyList();
             safeFreezePkgs = Collections.emptyList();
             summary = "已识别索尼 " + dev.romName + "：具备独立实体快门键，音量键映射空间充裕。";
@@ -294,6 +348,7 @@ public final class OemProfileRegistry {
 
         } else if ("HiOS".equals(fam)) {
             assistName = "Folax AI 助手";
+            wakePhrase = "Hi Folax";
             assistPkgs = Arrays.asList("com.transsion.aivoiceassistant", "com.transsion.ella");
             safeFreezePkgs = assistPkgs;
             summary = "已识别 " + dev.brandGroup + " " + dev.romName + "：已适配 Folax/Ella 拦截与截屏/息屏保护。";
@@ -302,6 +357,7 @@ public final class OemProfileRegistry {
 
         } else {
             assistName = "Pixel".equals(fam) ? "Google / 系统默认助理" : "系统默认语音助手";
+            wakePhrase = "系统语音唤醒";
             assistPkgs = Collections.emptyList();
             safeFreezePkgs = Collections.emptyList();
             summary = "已识别 " + dev.brandGroup + " " + dev.romName + "：标准 AOSP 按键布局，已内置截屏、息屏与相机自动避让。";
@@ -315,7 +371,8 @@ public final class OemProfileRegistry {
         }
 
         return new OemProfile(
-                fam, dev.romName, dev.brandGroup, assistName, assistPkgs, safeFreezePkgs,
+                fam, dev.romName, dev.brandGroup, assistName, wakePhrase, circleName,
+                assistPkgs, circlePkgs, safeFreezePkgs,
                 installedOfficial, summary, a11yShortcutOn, adv, defs
         );
     }

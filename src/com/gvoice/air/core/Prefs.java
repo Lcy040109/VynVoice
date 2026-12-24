@@ -12,6 +12,7 @@ public final class Prefs {
     public static final String GLASS_FROSTED = "frosted";
 
     public static final String ENGINE_AUTO = "auto";
+    public static final String ENGINE_CS_SERVICE = "cs_service";
     public static final String ENGINE_VIS_DIRECT = "vis_direct";
     public static final String ENGINE_VIS_SHIZUKU = "vis_shizuku";
     public static final String ENGINE_SHIZUKU_KEY = "shizuku_key";
@@ -25,8 +26,11 @@ public final class Prefs {
     public static final String TARGET_GEMINI_APP = "gemini_app";
     public static final String TARGET_CHATGPT_VOICE = "chatgpt_voice";
     public static final String TARGET_CHATGPT_CHAT = "chatgpt_chat";
+    public static final String TARGET_MUSE_VOICE = "muse_voice";
+    public static final String TARGET_MUSE = "muse";
     public static final String TARGET_CLAUDE = "claude";
     public static final String TARGET_DEEPSEEK = "deepseek";
+    public static final String TARGET_GROK_VOICE = "grok_voice";
     public static final String TARGET_GROK = "grok";
     public static final String TARGET_DOUBAO = "doubao";
     public static final String TARGET_OPERIT = "operit";
@@ -107,6 +111,19 @@ public final class Prefs {
         sp(ctx).edit().putBoolean("vol_master_enabled", enabled).apply();
     }
 
+    /**
+     * 是否允许已绑定手势的音量键正常调节音量（默认开启）：
+     * - true：短按原生放行调音量，触发 AI 后自动精准还原原音量；
+     * - false：已开启手势的对应按键严格对称拦截，完全不调节音量、不弹音量条。
+     */
+    public static boolean isVolumeKeyAdjustEnabled(Context ctx) {
+        return sp(ctx).getBoolean("vol_allow_adjust", true);
+    }
+
+    public static void setVolumeKeyAdjustEnabled(Context ctx, boolean enabled) {
+        sp(ctx).edit().putBoolean("vol_allow_adjust", enabled).apply();
+    }
+
     public static String getSlotTarget(Context ctx, String slotKey) {
         SharedPreferences p = sp(ctx);
         if (!p.contains(slotKey)) {
@@ -143,6 +160,7 @@ public final class Prefs {
         OemProfileRegistry.OemProfile oem = OemProfileRegistry.detect(ctx);
         sp(ctx).edit()
                 .putBoolean("vol_master_enabled", true)
+                .putBoolean("vol_allow_adjust", true)
                 .putInt("vol_long_ms", DEFAULT_LONG_PRESS_MS)
                 .putInt("vol_double_ms", DEFAULT_DOUBLE_TAP_MS)
                 .putString(SLOT_COMBO_BOTH, oem.defaultTargetForSlot(SLOT_COMBO_BOTH))
@@ -162,6 +180,12 @@ public final class Prefs {
         sp(ctx).edit().putBoolean("intercept_official_enabled", enabled).apply();
     }
 
+    public static boolean isGoogleTarget(String targetId) {
+        return TARGET_GOOGLE_VOICE.equals(targetId)
+                || TARGET_GEMINI_APP.equals(targetId)
+                || TARGET_CTS.equals(targetId);
+    }
+
     public static String getInterceptReplaceTarget(Context ctx) {
         String v = sp(ctx).getString("intercept_replace_target", TARGET_GOOGLE_VOICE);
         return (v == null || v.isEmpty() || TARGET_NONE.equals(v)) ? TARGET_GOOGLE_VOICE : v;
@@ -179,6 +203,48 @@ public final class Prefs {
 
     public static void setInterceptForceStopWithShizuku(Context ctx, boolean v) {
         sp(ctx).edit().putBoolean("intercept_force_stop_shizuku", v).apply();
+    }
+
+    public static boolean isInterceptOverlayScanEnabled(Context ctx) {
+        return sp(ctx).getBoolean("intercept_overlay_scan", true);
+    }
+
+    public static void setInterceptOverlayScanEnabled(Context ctx, boolean v) {
+        sp(ctx).edit().putBoolean("intercept_overlay_scan", v).apply();
+    }
+
+    /**
+     * 当默认 AI 为 Google（Google 语音 / Gemini / 谷歌圈选）时，
+     * 触发国产手机自带圈选/识屏（小V圈搜 / 超级小爱圈屏 / 小布识屏 / 智慧识屏等）自动换为谷歌圈选。
+     */
+    public static boolean isInterceptCircleToGoogleEnabled(Context ctx) {
+        return sp(ctx).getBoolean("intercept_circle_to_google", true);
+    }
+
+    public static void setInterceptCircleToGoogleEnabled(Context ctx, boolean v) {
+        sp(ctx).edit().putBoolean("intercept_circle_to_google", v).apply();
+    }
+
+    public static Set<String> getCustomCirclePackages(Context ctx) {
+        Set<String> raw = sp(ctx).getStringSet("intercept_custom_circle_pkgs", null);
+        Set<String> out = new LinkedHashSet<>();
+        if (raw != null) {
+            for (String s : raw) {
+                if (s != null && !s.trim().isEmpty()) out.add(s.trim());
+            }
+        }
+        return out;
+    }
+
+    public static void addCustomCirclePackage(Context ctx, String pkg) {
+        if (pkg == null || pkg.trim().isEmpty()) return;
+        Set<String> cur = getCustomCirclePackages(ctx);
+        cur.add(pkg.trim());
+        sp(ctx).edit().putStringSet("intercept_custom_circle_pkgs", cur).apply();
+    }
+
+    public static void clearCustomCirclePackages(Context ctx) {
+        sp(ctx).edit().remove("intercept_custom_circle_pkgs").apply();
     }
 
     public static Set<String> getCustomInterceptPackages(Context ctx) {
@@ -333,7 +399,7 @@ public final class Prefs {
     }
 
     public static boolean hasAnyA11yFeatureEnabled(Context ctx) {
-        if (isInterceptOfficialEnabled(ctx)) return true;
+        if (isInterceptOfficialEnabled(ctx) || isInterceptCircleToGoogleEnabled(ctx)) return true;
         if (!isVolumeTriggerEnabled(ctx)) return false;
         return !TARGET_NONE.equals(getSlotTarget(ctx, SLOT_COMBO_BOTH))
                 || !TARGET_NONE.equals(getSlotTarget(ctx, SLOT_LONG_UP))

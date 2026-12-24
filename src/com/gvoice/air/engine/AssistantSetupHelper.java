@@ -26,6 +26,8 @@ public final class AssistantSetupHelper {
     public static final String PKG_GOOGLE = "com.google.android.googlequicksearchbox";
     public static final String PKG_GEMINI = "com.google.android.apps.bard";
     public static final String PKG_CHATGPT = "com.openai.chatgpt";
+    public static final String PKG_MUSE = "com.facebook.aura";
+    public static final String PKG_GROK = "ai.x.grok";
     public static final String GSA_VIS = PKG_GOOGLE + "/com.google.android.voiceinteraction.GsaVoiceInteractionService";
 
     public enum A11yState {
@@ -85,6 +87,8 @@ public final class AssistantSetupHelper {
             if (raw.isEmpty()) return "未设置 / 系统默认";
             if (raw.contains(PKG_GOOGLE)) return "Google (已就绪)";
             if (raw.contains(PKG_CHATGPT)) return "ChatGPT (已就绪)";
+            if (raw.contains(PKG_MUSE)) return "Muse (已就绪)";
+            if (raw.contains(PKG_GROK)) return "Grok (已就绪)";
             if (raw.contains("vivo")) return "蓝心小V / Jovi (" + shortPkg(raw) + ")";
             if (raw.contains("miui") || raw.contains("xiaomi")) return "小爱同学 (" + shortPkg(raw) + ")";
             if (raw.contains("heytap") || raw.contains("oplus") || raw.contains("oppo")) return "小布助手 (" + shortPkg(raw) + ")";
@@ -274,6 +278,10 @@ public final class AssistantSetupHelper {
     public static String resolveAssistantComponent(Context ctx, String pkg) {
         String vis = resolveVoiceInteractionService(ctx, pkg);
         return !vis.isEmpty() ? vis : resolveAssistActivity(ctx, pkg);
+    }
+
+    public static boolean supportsSystemAssistant(Context ctx, String pkg) {
+        return !resolveAssistantComponent(ctx, pkg).isEmpty();
     }
 
     private static String settingsCmdBase() {

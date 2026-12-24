@@ -55,6 +55,8 @@ public final class VectorIcons {
         }
         if (Prefs.TARGET_DOUBAO.equals(targetId)
                 || Prefs.TARGET_CHATGPT_VOICE.equals(targetId)
+                || Prefs.TARGET_MUSE_VOICE.equals(targetId)
+                || Prefs.TARGET_GROK_VOICE.equals(targetId)
                 || Prefs.TARGET_GROK.equals(targetId)
                 || Prefs.TARGET_PERPLEXITY.equals(targetId)
                 || Prefs.TARGET_COPILOT.equals(targetId)) {

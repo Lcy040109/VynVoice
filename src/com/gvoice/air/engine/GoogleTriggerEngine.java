@@ -18,10 +18,12 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
+import android.provider.Settings;
 import com.gvoice.air.core.LogStore;
 import com.gvoice.air.core.Prefs;
 import com.gvoice.air.core.RootBridge;
 import com.gvoice.air.core.ShizukuBridge;
+import com.gvoice.air.service.VolumeKeyAccessibilityService;
 import java.lang.reflect.Method;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -69,7 +71,37 @@ public final class GoogleTriggerEngine {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static volatile long lastTriggerAtMs = 0L;
 
+    private static final int VIS_OK = 1;
+    private static final int VIS_FALSE_RETRYABLE = 0;
+    private static final int VIS_ERROR_FATAL = -1;
+
     private GoogleTriggerEngine() {}
+
+    /**
+     * 探测本机 Android 15+ ContextualSearchManager (CSService) 状态，供设置页与日志诊断展示。
+     */
+    public static String inspectContextualSearchStatus(Context ctx) {
+        if (Build.VERSION.SDK_INT < 35) {
+            return "CSService 探测：当前 Android " + Build.VERSION.RELEASE + "（需 Android 15+），圈选将走 VIS + 冷启动重试";
+        }
+        ShizukuBridge.ensureHiddenApiBypass();
+        IBinder rawBinder = getSystemServiceBinder("contextual_search");
+        if (rawBinder == null) {
+            return "CSService 探测：当前 ROM 未注册 contextual_search 服务，圈选自动走 VIS + 冷启动重试";
+        }
+        String pkg = readContextualSearchPackage(ctx);
+        String pkgDesc = pkg.isEmpty() ? "未配置(Root 下自动临时指向 Google)"
+                : (AssistantSetupHelper.PKG_GOOGLE.equals(pkg) ? "Google" : pkg + "(Root 下临时覆写为 Google)");
+        boolean shizukuRoot = ShizukuBridge.isGranted() && ShizukuBridge.getServerUid() == 0;
+        boolean rootReady = Prefs.isRootModeEnabled(ctx) && RootBridge.isGrantedCached();
+        if (shizukuRoot) {
+            return "CSService 就绪：Shizuku UID 0 直连 · 默认包 " + pkgDesc + "（免切默认助理）";
+        }
+        if (rootReady) {
+            return "CSService 就绪：Root UID 0 通道 · 默认包 " + pkgDesc + "（免切默认助理）";
+        }
+        return "CSService 服务已注册（默认包 " + pkgDesc + "），开启 Root 模式或 Root 版 Shizuku 即可免切助理秒开";
+    }
 
     public static void triggerTargetAsync(Context ctx, String targetId, String sourceTag, Callback cb) {
         triggerTargetAsync(ctx, targetId, sourceTag, false, cb);
@@ -115,6 +147,12 @@ public final class GoogleTriggerEngine {
         if (Prefs.TARGET_CHATGPT_VOICE.equals(targetId)) {
             return runChatGptVoice(ctx, item, sourceTag, fromBackground, t0);
         }
+        if (Prefs.TARGET_MUSE_VOICE.equals(targetId)) {
+            return runMuseVoice(ctx, item, sourceTag, fromBackground, t0);
+        }
+        if (Prefs.TARGET_GROK_VOICE.equals(targetId)) {
+            return runGrokVoice(ctx, item, sourceTag, fromBackground, t0);
+        }
         return runThirdPartyAiApp(ctx, item, sourceTag, fromBackground, t0);
     }
 
@@ -146,10 +184,10 @@ public final class GoogleTriggerEngine {
         }
 
         if (googleDefault) {
-            if (tryVisSession(false, false, trace)) {
+            if (tryVisSessionWithRetry(false, false, 3, trace)) {
                 return finishOk(sourceTag, name, "VIS 原生直调", trace, t0);
             }
-            if (shizukuReady && tryVisSession(false, true, trace)) {
+            if (shizukuReady && tryVisSessionWithRetry(false, true, 2, trace)) {
                 return finishOk(sourceTag, name, "VIS (Shizuku 代理)", trace, t0);
             }
             if (rootReady && tryPrivilegedKeyAssist(true, false, trace)) {
@@ -190,6 +228,16 @@ public final class GoogleTriggerEngine {
             return manual;
         }
 
+        // Android 15+ 优先走 CSService (ContextualSearchManager)：无需切换默认数字助理，无边闪
+        boolean shizukuRoot = shizukuReady && ShizukuBridge.getServerUid() == 0;
+        if (Build.VERSION.SDK_INT >= 35
+                && (rootReady || shizukuRoot)
+                && AssistantSetupHelper.hasPkg(ctx, AssistantSetupHelper.PKG_GOOGLE)) {
+            if (tryContextualSearchService(ctx, rootReady, shizukuReady, trace)) {
+                return finishOk(sourceTag, name, "CSService 原生圈选 (免切助理)", trace, t0);
+            }
+        }
+
         if (!AssistantSetupHelper.isGoogleDefaultAssistant(ctx)
                 && (rootReady || shizukuReady)
                 && AssistantSetupHelper.hasPkg(ctx, AssistantSetupHelper.PKG_GOOGLE)) {
@@ -199,10 +247,10 @@ public final class GoogleTriggerEngine {
             }
         }
 
-        if (tryVisSession(true, false, trace)) {
+        if (tryVisSessionWithRetry(true, false, 3, trace)) {
             return finishOk(sourceTag, name, "VIS 圈选直调", trace, t0);
         }
-        if (shizukuReady && tryVisSession(true, true, trace)) {
+        if (shizukuReady && tryVisSessionWithRetry(true, true, 2, trace)) {
             return finishOk(sourceTag, name, "VIS 圈选(Shizuku)", trace, t0);
         }
         if (tryGoogleLensIntent(ctx, fromBackground, rootReady, trace)) {
@@ -236,10 +284,10 @@ public final class GoogleTriggerEngine {
 
         // 2. ChatGPT 为当前系统默认数字助理时：按优先级触发系统级悬浮语音球
         if (chatGptIsDefault) {
-            if (tryVisSession(false, false, trace)) {
+            if (tryVisSessionWithRetry(false, false, 2, trace)) {
                 return finishOk(sourceTag, item.shortName, "ChatGPT 悬浮语音球 (VIS)", trace, t0);
             }
-            if (shizukuReady && tryVisSession(false, true, trace)) {
+            if (shizukuReady && tryVisSessionWithRetry(false, true, 2, trace)) {
                 return finishOk(sourceTag, item.shortName, "ChatGPT 悬浮语音球 (Shizuku)", trace, t0);
             }
             if ((rootReady || shizukuReady) && tryPrivilegedKeyAssist(rootReady, shizukuReady, trace)) {
@@ -279,6 +327,241 @@ public final class GoogleTriggerEngine {
         }
 
         return finishFail(sourceTag, item.shortName, "无法启动 ChatGPT", trace, t0);
+    }
+
+    /**
+     * Meta Muse 语音多级触发引擎（全自动降级，绝不卡死）：
+     * 1. 若 com.facebook.aura 声明了 VoiceInteractionService / ACTION_ASSIST -> Shizuku/Root 热切默认助理直唤语音；
+     * 2. 若声明了 ACTION_VOICE_COMMAND -> 直接拉起标准语音指令入口；
+     * 3. 动态探测导出语音 Activity，Root 模式下额外探测私有语音/通话 Activity 并 UID 0 穿透；
+     * 4. 必达兜底：拉起 Muse 主界面；若无障碍已运行，自动武装 4.5s 单次安全语音按钮点击（带已在通话防误挂保护）。
+     */
+    private static TriggerResult runMuseVoice(Context ctx, AiTargetCatalog.AiItem item,
+                                              String sourceTag, boolean fromBackground, long t0) {
+        String pkg = item.findInstalledPackage(ctx);
+        StringBuilder trace = new StringBuilder();
+        if (pkg.isEmpty()) {
+            trace.append("未安装 com.facebook.aura; ");
+            return finishFail(sourceTag, item.shortName, "未安装 Muse", trace, t0);
+        }
+
+        boolean rootReady = isRootActive(ctx);
+        boolean shizukuReady = ShizukuBridge.isGranted();
+        String visComp = AssistantSetupHelper.resolveVoiceInteractionService(ctx, pkg);
+        String assistComp = AssistantSetupHelper.resolveAssistActivity(ctx, pkg);
+        boolean supportsAssist = !visComp.isEmpty() || !assistComp.isEmpty();
+        trace.append("探测[VIS=").append(visComp.isEmpty() ? "无" : shortComp(visComp))
+                .append(",ASSIST=").append(assistComp.isEmpty() ? "无" : shortComp(assistComp)).append("]; ");
+
+        // 1. 仅当 Muse 实际声明了系统助理入口时，才尝试热切系统默认数字助理
+        if (supportsAssist) {
+            boolean museIsDefault = AssistantSetupHelper.isPackageDefaultAssistant(ctx, pkg);
+            if (!museIsDefault && (rootReady || shizukuReady)) {
+                if (AssistantSetupHelper.switchDefaultAssistantPrivileged(ctx, pkg)) {
+                    museIsDefault = true;
+                    trace.append("热切默认助理=Muse; ");
+                    try { Thread.sleep(200); } catch (InterruptedException ignored) {}
+                }
+            }
+            if (museIsDefault) {
+                if (!visComp.isEmpty()) {
+                    if (tryVisSessionWithRetry(false, false, 2, trace)) {
+                        return finishOk(sourceTag, item.shortName, "Muse 语音浮层 (VIS)", trace, t0);
+                    }
+                    if (shizukuReady && tryVisSessionWithRetry(false, true, 2, trace)) {
+                        return finishOk(sourceTag, item.shortName, "Muse 语音浮层 (Shizuku)", trace, t0);
+                    }
+                }
+                if ((rootReady || shizukuReady) && tryPrivilegedKeyAssist(rootReady, shizukuReady, trace)) {
+                    return finishOk(sourceTag, item.shortName, "Muse 语音 (Assist)", trace, t0);
+                }
+                if (!assistComp.isEmpty()) {
+                    Intent assist = new Intent(Intent.ACTION_ASSIST).setPackage(pkg);
+                    if (launchActivityRobust(ctx, assist, pkg, fromBackground, rootReady, "Muse ASSIST", trace)) {
+                        return finishOk(sourceTag, item.shortName, "Muse 语音 (ACTION_ASSIST)", trace, t0);
+                    }
+                }
+            }
+        }
+
+        // 2. 检测是否支持标准 ACTION_VOICE_COMMAND
+        Intent voiceCmd = new Intent(Intent.ACTION_VOICE_COMMAND).setPackage(pkg);
+        ComponentName voiceCmdCn = resolveExplicitComponent(ctx, voiceCmd);
+        if (voiceCmdCn != null) {
+            voiceCmd.setComponent(voiceCmdCn);
+            if (launchActivityRobust(ctx, voiceCmd, pkg, fromBackground, rootReady, "Muse VOICE_COMMAND", trace)) {
+                return finishOk(sourceTag, item.shortName, "Muse 语音指令入口", trace, t0);
+            }
+        }
+
+        // 3. 动态探测 Muse 导出语音/通话 Activity；Root 模式下进一步尝试私有语音 Activity
+        ComponentName exportedVoice = findMuseVoiceActivity(ctx, pkg, false);
+        if (exportedVoice != null) {
+            Intent voiceIntent = new Intent().setComponent(exportedVoice);
+            if (launchActivityRobust(ctx, voiceIntent, pkg, fromBackground, rootReady,
+                    "Muse 导出语音(" + exportedVoice.getShortClassName() + ")", trace)) {
+                return finishOk(sourceTag, item.shortName, "Muse 语音直达", trace, t0);
+            }
+        }
+        if (rootReady) {
+            ComponentName privVoice = findMuseVoiceActivity(ctx, pkg, true);
+            if (privVoice != null && tryPrivilegedAmStart(
+                    "am start --user 0 -n '" + privVoice.flattenToString() + "' -f 0x10000000",
+                    true, false, trace)) {
+                return finishOk(sourceTag, item.shortName, "Root 穿透 Muse 语音", trace, t0);
+            }
+        }
+
+        // 4. 必达兜底：打开 Muse 主界面；若无障碍已开启，自动武装 4.5s 单次安全语音按钮点击
+        boolean a11yArmed = VolumeKeyAccessibilityService.armAutoTapMuseVoice(4500L);
+        if (a11yArmed) {
+            trace.append("A11y自动点语音=已武装(4.5s); ");
+        } else {
+            trace.append("A11y未连接(直开主界面); ");
+        }
+
+        Intent launch = buildLaunchIntent(ctx, pkg);
+        if (launchActivityRobust(ctx, launch, pkg, fromBackground, rootReady, "Muse 主界面", trace)) {
+            return finishOk(sourceTag, item.shortName,
+                    a11yArmed ? "已打开 Muse（自动点进语音）" : "已打开 Muse 主界面",
+                    trace, t0);
+        }
+
+        VolumeKeyAccessibilityService.disarmAutoTapMuseVoice();
+        return finishFail(sourceTag, item.shortName, "无法启动 Muse", trace, t0);
+    }
+
+    /**
+     * xAI Grok 语音多级触发引擎（绝不误跳转 Google 语音）：
+     * 1. 若 ai.x.grok 声明了系统助理（VIS / ACTION_ASSIST）且具备 Shizuku/Root -> 热切默认助理直唤 Grok 语音；
+     * 2. 检测 ACTION_VOICE_COMMAND / 导出语音 Activity（Root 下尝试私有语音 Activity）；
+     * 3. 必达兜底：直接拉起 Grok 主界面（优先 ai.x.grok）。
+     */
+    private static TriggerResult runGrokVoice(Context ctx, AiTargetCatalog.AiItem item,
+                                              String sourceTag, boolean fromBackground, long t0) {
+        String pkg = item.findInstalledPackage(ctx);
+        StringBuilder trace = new StringBuilder();
+        if (pkg.isEmpty()) {
+            trace.append("未安装 ai.x.grok; ");
+            return finishFail(sourceTag, item.shortName, "未安装 Grok", trace, t0);
+        }
+
+        boolean rootReady = isRootActive(ctx);
+        boolean shizukuReady = ShizukuBridge.isGranted();
+        String visComp = AssistantSetupHelper.resolveVoiceInteractionService(ctx, pkg);
+        String assistComp = AssistantSetupHelper.resolveAssistActivity(ctx, pkg);
+        boolean supportsAssist = !visComp.isEmpty() || !assistComp.isEmpty();
+        trace.append("Grok探测[pkg=").append(pkg)
+                .append(",VIS=").append(visComp.isEmpty() ? "无" : shortComp(visComp))
+                .append(",ASSIST=").append(assistComp.isEmpty() ? "无" : shortComp(assistComp)).append("]; ");
+
+        if (supportsAssist) {
+            boolean grokIsDefault = AssistantSetupHelper.isPackageDefaultAssistant(ctx, pkg);
+            if (!grokIsDefault && (rootReady || shizukuReady)) {
+                if (AssistantSetupHelper.switchDefaultAssistantPrivileged(ctx, pkg)) {
+                    grokIsDefault = true;
+                    trace.append("热切默认助理=Grok; ");
+                    try { Thread.sleep(200); } catch (InterruptedException ignored) {}
+                }
+            }
+            if (grokIsDefault) {
+                if (!visComp.isEmpty()) {
+                    if (tryVisSessionWithRetry(false, false, 2, trace)) {
+                        return finishOk(sourceTag, item.shortName, "Grok 语音浮层 (VIS)", trace, t0);
+                    }
+                    if (shizukuReady && tryVisSessionWithRetry(false, true, 2, trace)) {
+                        return finishOk(sourceTag, item.shortName, "Grok 语音浮层 (Shizuku)", trace, t0);
+                    }
+                }
+                if (!assistComp.isEmpty()) {
+                    Intent assist = new Intent(Intent.ACTION_ASSIST).setPackage(pkg);
+                    if (launchActivityRobust(ctx, assist, pkg, fromBackground, rootReady, "Grok ASSIST", trace)) {
+                        return finishOk(sourceTag, item.shortName, "Grok 语音 (ACTION_ASSIST)", trace, t0);
+                    }
+                }
+            }
+        }
+
+        Intent voiceCmd = new Intent(Intent.ACTION_VOICE_COMMAND).setPackage(pkg);
+        ComponentName voiceCmdCn = resolveExplicitComponent(ctx, voiceCmd);
+        if (voiceCmdCn != null) {
+            voiceCmd.setComponent(voiceCmdCn);
+            if (launchActivityRobust(ctx, voiceCmd, pkg, fromBackground, rootReady, "Grok VOICE_COMMAND", trace)) {
+                return finishOk(sourceTag, item.shortName, "Grok 语音指令入口", trace, t0);
+            }
+        }
+
+        ComponentName exportedVoice = findMuseVoiceActivity(ctx, pkg, false);
+        if (exportedVoice != null) {
+            Intent voiceIntent = new Intent().setComponent(exportedVoice);
+            if (launchActivityRobust(ctx, voiceIntent, pkg, fromBackground, rootReady,
+                    "Grok 导出语音(" + exportedVoice.getShortClassName() + ")", trace)) {
+                return finishOk(sourceTag, item.shortName, "Grok 语音直达", trace, t0);
+            }
+        }
+        if (rootReady) {
+            ComponentName privVoice = findMuseVoiceActivity(ctx, pkg, true);
+            if (privVoice != null && tryPrivilegedAmStart(
+                    "am start --user 0 -n '" + privVoice.flattenToString() + "' -f 0x10000000",
+                    true, false, trace)) {
+                return finishOk(sourceTag, item.shortName, "Root 穿透 Grok 语音", trace, t0);
+            }
+        }
+
+        Intent launch = buildLaunchIntent(ctx, pkg);
+        if (launchActivityRobust(ctx, launch, pkg, fromBackground, rootReady, "Grok 主界面", trace)) {
+            return finishOk(sourceTag, item.shortName, "已打开 Grok 主界面", trace, t0);
+        }
+        return finishFail(sourceTag, item.shortName, "无法启动 Grok", trace, t0);
+    }
+
+    private static ComponentName findMuseVoiceActivity(Context ctx, String pkg, boolean allowNonExported) {
+        try {
+            PackageInfo pi = ctx.getPackageManager().getPackageInfo(pkg, PackageManager.GET_ACTIVITIES);
+            if (pi == null || pi.activities == null) return null;
+            ComponentName best = null;
+            int bestScore = 0;
+            for (ActivityInfo ai : pi.activities) {
+                if (ai == null || !ai.enabled || ai.name == null) continue;
+                if (!allowNonExported) {
+                    if (!ai.exported) continue;
+                    if (ai.permission != null && !ai.permission.isEmpty()) continue;
+                }
+                String low = ai.name.toLowerCase(Locale.ROOT);
+                // 避开设置/权限/选择/引导类 Activity
+                if (low.contains("setting") || low.contains("picker") || low.contains("select")
+                        || low.contains("permission") || low.contains("onboard") || low.contains("nux")
+                        || low.contains("debug") || low.contains("preview") || low.contains("history")) {
+                    continue;
+                }
+                int score = 0;
+                if (low.contains("realtimevoice") || low.contains("realtime_voice")
+                        || low.contains("voicemode") || low.contains("voice_mode")
+                        || low.contains("voicecall") || low.contains("voice_call")
+                        || low.contains("voicechat") || low.contains("livevoice")) {
+                    score = 100;
+                } else if (low.contains("voice") && (low.contains("call") || low.contains("live")
+                        || low.contains("session") || low.contains("modal") || low.contains("assistant"))) {
+                    score = 80;
+                } else if (low.contains("audiocall") || low.contains("audio_call") || low.contains("rtc")) {
+                    score = 60;
+                }
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = new ComponentName(pkg, ai.name);
+                }
+            }
+            return best;
+        } catch (Throwable ignored) {}
+        return null;
+    }
+
+    private static String shortComp(String comp) {
+        if (comp == null) return "";
+        int slash = comp.indexOf('/');
+        String cls = slash >= 0 ? comp.substring(slash + 1) : comp;
+        int dot = cls.lastIndexOf('.');
+        return dot >= 0 ? cls.substring(dot + 1) : cls;
     }
 
     private static TriggerResult runThirdPartyAiApp(Context ctx, AiTargetCatalog.AiItem item,
@@ -447,13 +730,24 @@ public final class GoogleTriggerEngine {
         boolean ok;
         String label;
         switch (mode) {
+            case Prefs.ENGINE_CS_SERVICE:
+                if (isCts) {
+                    label = "CSService (Android 15+)";
+                    ok = tryContextualSearchService(ctx, rootReady, ShizukuBridge.isGranted(), trace);
+                } else {
+                    label = "VIS 原生直调 (CSService 仅用于圈选)";
+                    trace.append("CSService仅用于圈选,语音自动走VIS; ");
+                    ok = tryVisSessionWithRetry(false, false, 3, trace)
+                            || (ShizukuBridge.isGranted() && tryVisSessionWithRetry(false, true, 2, trace));
+                }
+                break;
             case Prefs.ENGINE_VIS_DIRECT:
                 label = "VIS 直调";
-                ok = tryVisSession(isCts, false, trace);
+                ok = tryVisSessionWithRetry(isCts, false, 3, trace);
                 break;
             case Prefs.ENGINE_VIS_SHIZUKU:
                 label = "VIS (Shizuku)";
-                ok = tryVisSession(isCts, true, trace);
+                ok = tryVisSessionWithRetry(isCts, true, 2, trace);
                 break;
             case Prefs.ENGINE_SHIZUKU_KEY:
                 label = rootReady ? "Root/Shizuku 按键(219)" : "Shizuku 按键(219)";
@@ -476,10 +770,152 @@ public final class GoogleTriggerEngine {
         return new TriggerResult(ok, name, label, trace.toString(), elapsed(t0));
     }
 
-    private static boolean tryVisSession(boolean isCts, boolean viaShizuku, StringBuilder trace) {
+    /**
+     * Android 15+ (API 35+) ContextualSearchManager (CSService) 圈选直通：
+     * - IContextualSearchManager.startContextualSearch(int) 为 oneway 调用，权限不足会在服务端静默丢弃；
+     *   因此严格要求系统已注册 contextual_search 且具备 UID 0（Shizuku Root 模式或 GVoice Air Root 模式）。
+     * - 若厂商默认包为空或非 Google，自动执行 cmd contextual_search set temporary-package 临时指向 Google 5 秒（自动恢复，不改系统文件）。
+     */
+    private static boolean tryContextualSearchService(Context ctx, boolean rootReady,
+                                                      boolean shizukuReady, StringBuilder trace) {
+        if (Build.VERSION.SDK_INT < 35) {
+            trace.append("CSService:需Android15+; ");
+            return false;
+        }
+        IBinder rawBinder = getSystemServiceBinder("contextual_search");
+        if (rawBinder == null) {
+            trace.append("CSService:无contextual_search服务; ");
+            return false;
+        }
+        boolean shizukuIsRoot = shizukuReady && ShizukuBridge.getServerUid() == 0;
+        if (!shizukuIsRoot && !rootReady) {
+            trace.append("CSService:需UID0(当前非Root); ");
+            return false;
+        }
+
+        String curPkg = readContextualSearchPackage(ctx);
+        boolean needTempOverride = !AssistantSetupHelper.PKG_GOOGLE.equals(curPkg);
+        String tempCmd = "cmd contextual_search set temporary-package "
+                + AssistantSetupHelper.PKG_GOOGLE + " 5000";
+
+        // 通道 1：Shizuku UID 0 进程内 Binder 直连（<5ms，无需 fork 子进程）
+        if (shizukuIsRoot) {
+            try {
+                if (needTempOverride) {
+                    ShizukuBridge.ExecResult tr = ShizukuBridge.execShell(tempCmd, 2500);
+                    boolean tempOk = tr.ok || tr.stdout.contains("temporarily set");
+                    trace.append("CS_TempPkg=").append(tempOk ? "Google(5s)" : shortMsg(tr.summary())).append("; ");
+                    if (!tempOk && curPkg.isEmpty()) {
+                        trace.append("CSService:目标包为空且临时覆写失败; ");
+                        return false;
+                    }
+                }
+                IBinder wrapped = ShizukuBridge.wrapBinder(rawBinder);
+                Class<?> stubClass = Class.forName("android.app.contextualsearch.IContextualSearchManager$Stub");
+                Class<?> icsmClass = Class.forName("android.app.contextualsearch.IContextualSearchManager");
+                Object icsm = stubClass.getMethod("asInterface", IBinder.class).invoke(null, wrapped);
+                if (icsm == null) {
+                    trace.append("CS_Shizuku:asInterface=null; ");
+                } else {
+                    try {
+                        HiddenApiBypass.invoke(icsmClass, icsm, "startContextualSearch", 1);
+                    } catch (Throwable fallbackRef) {
+                        Method m = icsmClass.getMethod("startContextualSearch", int.class);
+                        m.invoke(icsm, 1);
+                    }
+                    trace.append("CS_ShizukuUID0=OK; ");
+                    return true;
+                }
+            } catch (Throwable e) {
+                Throwable cause = e.getCause() != null ? e.getCause() : e;
+                trace.append("CS_ShizukuErr:").append(cause.getClass().getSimpleName())
+                        .append("(").append(shortMsg(cause.getMessage())).append("); ");
+            }
+        }
+
+        // 通道 2：GVoice Air Root 模式 (UID 0 su 单次调用临时覆写 + service call)
+        if (rootReady) {
+            int txCode = resolveContextualSearchTxCode();
+            StringBuilder cmd = new StringBuilder();
+            if (needTempOverride) {
+                if (curPkg.isEmpty()) {
+                    cmd.append("(").append(tempCmd).append(" || { echo CS_TEMP_FAIL; exit 1; }); ");
+                } else {
+                    cmd.append("(").append(tempCmd).append(" >/dev/null 2>&1 || true); ");
+                }
+            }
+            cmd.append("service call contextual_search ").append(txCode).append(" i32 1");
+            RootBridge.ExecResult r = RootBridge.execRoot(cmd.toString(), 3000);
+            String combined = ((r.stdout == null ? "" : r.stdout) + " " + (r.stderr == null ? "" : r.stderr)).toLowerCase(Locale.ROOT);
+            boolean ok = r.ok
+                    && !combined.contains("cs_temp_fail")
+                    && !combined.contains("exception")
+                    && !combined.contains("permission denial")
+                    && !combined.contains("does not exist")
+                    && !combined.contains("error:");
+            trace.append("CS_Root(tx=").append(txCode).append(")=")
+                    .append(ok ? "OK" : shortMsg(r.summary())).append("; ");
+            if (ok) return true;
+        }
+        return false;
+    }
+
+    private static int resolveContextualSearchTxCode() {
+        try {
+            Class<?> stub = Class.forName("android.app.contextualsearch.IContextualSearchManager$Stub");
+            java.lang.reflect.Field f = stub.getDeclaredField("TRANSACTION_startContextualSearch");
+            f.setAccessible(true);
+            int code = f.getInt(null);
+            if (code > 0 && code < 64) return code;
+        } catch (Throwable ignored) {}
+        return 1; // IBinder.FIRST_CALL_TRANSACTION
+    }
+
+    private static IBinder getSystemServiceBinder(String serviceName) {
+        try {
+            Class<?> smClass = Class.forName("android.os.ServiceManager");
+            Method getService = smClass.getMethod("getService", String.class);
+            return (IBinder) getService.invoke(null, serviceName);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static String readContextualSearchPackage(Context ctx) {
+        if (ctx == null) return "";
+        try {
+            String v = Settings.Secure.getString(ctx.getContentResolver(), "contextual_search_package");
+            return v == null ? "" : v.trim();
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
+    /**
+     * VIS 唤起（带后台冷启动重绑退避重试）：
+     * 国产系统杀掉 Google 后台进程后，第 1 次 showSessionFromSession 返回 false 时
+     * 系统会触发 VIS 重新绑定，短暂退避后补试 1~2 次即可直接命中原生浮层。
+     */
+    private static boolean tryVisSessionWithRetry(boolean isCts, boolean viaShizuku,
+                                                  int maxAttempts, StringBuilder trace) {
+        int attempts = Math.max(1, maxAttempts);
+        for (int i = 0; i < attempts; i++) {
+            if (i > 0) {
+                long delayMs = (i == 1) ? 220L : 300L;
+                try { Thread.sleep(delayMs); } catch (InterruptedException ignored) {}
+                trace.append("VIS重绑重试#").append(i + 1).append("; ");
+            }
+            int status = tryVisSessionOnce(isCts, viaShizuku, trace);
+            if (status == VIS_OK) return true;
+            if (status == VIS_ERROR_FATAL) return false;
+        }
+        return false;
+    }
+
+    private static int tryVisSessionOnce(boolean isCts, boolean viaShizuku, StringBuilder trace) {
         if (viaShizuku && !ShizukuBridge.isGranted()) {
             trace.append("VIS_Shizuku:未授权; ");
-            return false;
+            return VIS_ERROR_FATAL;
         }
         try {
             Bundle bundle = new Bundle();
@@ -494,12 +930,10 @@ public final class GoogleTriggerEngine {
                 attrTag = "gvoice_air";
             }
 
-            Class<?> smClass = Class.forName("android.os.ServiceManager");
-            Method getService = smClass.getMethod("getService", String.class);
-            IBinder rawBinder = (IBinder) getService.invoke(null, "voiceinteraction");
+            IBinder rawBinder = getSystemServiceBinder("voiceinteraction");
             if (rawBinder == null) {
                 trace.append("VIS:service=null; ");
-                return false;
+                return VIS_ERROR_FATAL;
             }
             IBinder targetBinder = viaShizuku ? ShizukuBridge.wrapBinder(rawBinder) : rawBinder;
             Class<?> stubClass = Class.forName("com.android.internal.app.IVoiceInteractionManagerService$Stub");
@@ -507,7 +941,7 @@ public final class GoogleTriggerEngine {
             Object vims = stubClass.getMethod("asInterface", IBinder.class).invoke(null, targetBinder);
             if (vims == null) {
                 trace.append("VIS:asInterface=null; ");
-                return false;
+                return VIS_ERROR_FATAL;
             }
 
             Object ret;
@@ -543,12 +977,12 @@ public final class GoogleTriggerEngine {
             }
             boolean ok = Boolean.TRUE.equals(ret);
             trace.append(viaShizuku ? "VIS_Shizuku=" : "VIS_Direct=").append(ok).append("; ");
-            return ok;
+            return ok ? VIS_OK : VIS_FALSE_RETRYABLE;
         } catch (Throwable e) {
             Throwable cause = e.getCause() != null ? e.getCause() : e;
             trace.append(viaShizuku ? "VIS_Shizuku_Err:" : "VIS_Direct_Err:")
                     .append(cause.getClass().getSimpleName()).append("(").append(shortMsg(cause.getMessage())).append("); ");
-            return false;
+            return VIS_ERROR_FATAL;
         }
     }
 
