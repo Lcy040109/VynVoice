@@ -1,9 +1,12 @@
 package com.gvoice.air;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Window;
+import android.view.WindowManager;
 import android.widget.Toast;
 import com.gvoice.air.core.Prefs;
 import com.gvoice.air.engine.GoogleTriggerEngine;
@@ -14,16 +17,41 @@ public class QuickTriggerActivity extends Activity {
     public static final String ACTION_TRIGGER_TARGET = "com.gvoice.air.ACTION_TRIGGER_TARGET";
     public static final String EXTRA_TARGET_ID = "target_id";
 
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private boolean handled = false;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        String action = getIntent() != null ? getIntent().getAction() : ACTION_TRIGGER_VOICE;
-        boolean fromTile = getIntent() != null && getIntent().getBooleanExtra("from_tile", false);
+        // 严禁透明中转页拦截触控或返回键（防 HyperOS / Android 15 偶发透明页卡屏）
+        try {
+            Window w = getWindow();
+            if (w != null) {
+                w.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+            }
+        } catch (Throwable ignored) {}
+        dispatchIntent(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handled = false;
+        dispatchIntent(intent);
+    }
+
+    private void dispatchIntent(Intent intent) {
+        if (handled) return;
+        handled = true;
+        String action = intent != null ? intent.getAction() : ACTION_TRIGGER_VOICE;
+        boolean fromTile = intent != null && intent.getBooleanExtra("from_tile", false);
         String targetId;
         if (ACTION_TRIGGER_CTS.equals(action)) {
             targetId = Prefs.TARGET_CTS;
         } else if (ACTION_TRIGGER_TARGET.equals(action)) {
-            targetId = getIntent().getStringExtra(EXTRA_TARGET_ID);
+            targetId = intent != null ? intent.getStringExtra(EXTRA_TARGET_ID) : null;
             if (targetId == null || targetId.isEmpty()) targetId = Prefs.getInterceptReplaceTarget(this);
         } else {
             targetId = Prefs.getInterceptReplaceTarget(this);
@@ -31,8 +59,9 @@ public class QuickTriggerActivity extends Activity {
         final String finalTargetId = targetId;
         final String src = fromTile ? "快捷磁贴" : "快捷入口";
 
-        long delayMs = fromTile ? 240L : 40L;
-        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+        long delayMs = fromTile ? 220L : 30L;
+        handler.removeCallbacksAndMessages(null);
+        handler.postDelayed(() -> {
             GoogleTriggerEngine.triggerTargetAsync(getApplicationContext(), finalTargetId, src, true, res -> {
                 if (!res.ok) {
                     Toast.makeText(getApplicationContext(),
@@ -40,8 +69,28 @@ public class QuickTriggerActivity extends Activity {
                             Toast.LENGTH_SHORT).show();
                 }
             });
-            finish();
-            overridePendingTransition(0, 0);
+            safeFinish();
         }, delayMs);
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        safeFinish();
+    }
+
+    @Override
+    protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
+        super.onDestroy();
+    }
+
+    private void safeFinish() {
+        try {
+            if (!isFinishing()) {
+                finish();
+                overridePendingTransition(0, 0);
+            }
+        } catch (Throwable ignored) {}
     }
 }

@@ -1,6 +1,7 @@
 package com.gvoice.air.service;
 
 import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.KeyguardManager;
 import android.content.Context;
 import android.graphics.Rect;
@@ -25,6 +26,7 @@ import com.gvoice.air.core.ShizukuBridge;
 import com.gvoice.air.engine.AiTargetCatalog;
 import com.gvoice.air.engine.AssistantSetupHelper;
 import com.gvoice.air.engine.GoogleTriggerEngine;
+import com.gvoice.air.engine.RootPowerKeyWatcher;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
@@ -52,10 +54,17 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
     private static volatile Runnable captureCallback = null;
     private static volatile long museVoiceTapUntilMs = 0L;
     private static volatile boolean museSeenInWindow = false;
+    private static volatile long lastAnyVolumeKeyAtMs = 0L;
+    private static volatile boolean anyVolumeKeyHeld = false;
+    private static volatile long lastGlobalActionsOrShotAtMs = 0L;
+    private static volatile long lastGlobalInterceptAtMs = 0L;
 
     private static final long COMBO_WINDOW_MS = 280L;
     private static final long INTERCEPT_COOLDOWN_MS = 1800L;
-    private static final long WINDOW_SCAN_MIN_INTERVAL_MS = 140L;
+    private static final long WINDOW_SCAN_MIN_INTERVAL_MS = 320L;
+    private static final long CIRCUIT_WINDOW_MS = 10_000L;
+    private static final long CIRCUIT_MUTE_MS = 25_000L;
+    private static final int CIRCUIT_MAX_HITS = 3;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService bgExec = Executors.newSingleThreadExecutor(r -> {
@@ -67,6 +76,11 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
     private volatile String foregroundPkg = "";
     private volatile long lastInterceptAtMs = 0L;
     private volatile long lastWindowScanAtMs = 0L;
+    private String circuitPkg = "";
+    private long circuitWindowStartMs = 0L;
+    private int circuitHitCount = 0;
+    private String circuitMutedPkg = "";
+    private long circuitMutedUntilMs = 0L;
     private final List<Runnable> pendingVolumeRestores = new ArrayList<>();
 
     private final class KeySlot {
@@ -135,6 +149,44 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
         return running;
     }
 
+    public static boolean isAnyVolumeKeyActiveOrRecent(long windowMs) {
+        if (anyVolumeKeyHeld) return true;
+        long last = lastAnyVolumeKeyAtMs;
+        return last > 0L && (SystemClock.uptimeMillis() - last) <= windowMs;
+    }
+
+    public static boolean wasRecentlyIntercepted(long windowMs) {
+        long last = lastGlobalInterceptAtMs;
+        return last > 0L && (SystemClock.uptimeMillis() - last) <= windowMs;
+    }
+
+    public static void markExternalAssistantInterceptNow() {
+        long now = SystemClock.uptimeMillis();
+        lastGlobalInterceptAtMs = now;
+        VolumeKeyAccessibilityService inst = instance;
+        if (inst != null) {
+            inst.lastInterceptAtMs = now;
+        }
+    }
+
+    public static boolean wasGlobalActionsOrScreenshotRecent(long windowMs) {
+        long last = lastGlobalActionsOrShotAtMs;
+        return last > 0L && (SystemClock.uptimeMillis() - last) <= windowMs;
+    }
+
+    /**
+     * 动态同步无障碍事件与按键过滤标志：
+     * - 未启用音量键手势时卸除 FLAG_REQUEST_FILTER_KEY_EVENTS（避免返回键/手势经过无障碍事件管线）；
+     * - 未启用浮层扫描或拦截时卸除 TYPE_WINDOWS_CHANGED 与 FLAG_RETRIEVE_INTERACTIVE_WINDOWS，
+     *   彻底消除 HyperOS 2 / Android 15 侧滑返回卡屏或返回键失灵风险。
+     */
+    public static void syncServiceInfoIfRunning(Context ctx) {
+        VolumeKeyAccessibilityService inst = instance;
+        if (running && inst != null) {
+            inst.handler.post(inst::applyDynamicServiceInfo);
+        }
+    }
+
     /**
      * 武装一次短暂（默认 4.5s）且仅限 com.facebook.aura 前台生效的安全语音按钮点击，
      * 用于在 Muse 未开放外部直达语音 Activity 时自动点进语音通话；超时自动解除并回落为主界面。
@@ -163,6 +215,11 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
         lastCapturedPkg = "";
         lastCapturedClass = "";
         captureCallback = onCaptured;
+        VolumeKeyAccessibilityService inst = instance;
+        if (inst != null) {
+            inst.handler.post(inst::applyDynamicServiceInfo);
+            inst.handler.postDelayed(inst::applyDynamicServiceInfo, Math.max(3000L, durationMs) + 300L);
+        }
         LogStore.info("已开启官方助手窗口捕捉模式（15秒内请长按电源键唤起官方助手）");
     }
 
@@ -190,8 +247,52 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
                 KeepAliveService.startSafe(this);
             }
             KeepAliveService.notifyStateChanged();
+            RootPowerKeyWatcher.syncState(this);
+            applyDynamicServiceInfo();
             OemProfileRegistry.OemProfile oem = OemProfileRegistry.detect(this);
             LogStore.ok("无障碍服务已连接 · 自动识别 " + oem.romName + "（官方助手: " + oem.officialAssistantName + "）");
+        } catch (Throwable ignored) {}
+    }
+
+    private boolean hasAnyBoundVolumeSlot() {
+        return !Prefs.TARGET_NONE.equals(Prefs.getSlotTarget(this, Prefs.SLOT_COMBO_BOTH))
+                || !Prefs.TARGET_NONE.equals(Prefs.getSlotTarget(this, Prefs.SLOT_LONG_UP))
+                || !Prefs.TARGET_NONE.equals(Prefs.getSlotTarget(this, Prefs.SLOT_LONG_DOWN))
+                || !Prefs.TARGET_NONE.equals(Prefs.getSlotTarget(this, Prefs.SLOT_DOUBLE_UP))
+                || !Prefs.TARGET_NONE.equals(Prefs.getSlotTarget(this, Prefs.SLOT_DOUBLE_DOWN));
+    }
+
+    private void applyDynamicServiceInfo() {
+        if (!running) return;
+        try {
+            AccessibilityServiceInfo info = getServiceInfo();
+            if (info == null) return;
+
+            boolean needKeyFilter = Prefs.isVolumeTriggerEnabled(this) && hasAnyBoundVolumeSlot();
+            boolean voiceOn = Prefs.isInterceptOfficialEnabled(this);
+            boolean circleOn = Prefs.isInterceptCircleToGoogleEnabled(this)
+                    && Prefs.isGoogleTarget(Prefs.getInterceptReplaceTarget(this));
+            boolean needOverlayScan = isCapturing()
+                    || (Prefs.isInterceptOverlayScanEnabled(this) && (voiceOn || circleOn));
+
+            int desiredEvents = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
+            if (needOverlayScan) {
+                desiredEvents |= AccessibilityEvent.TYPE_WINDOWS_CHANGED;
+            }
+            int desiredFlags = AccessibilityServiceInfo.DEFAULT;
+            if (needKeyFilter) {
+                desiredFlags |= AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
+            }
+            if (needOverlayScan) {
+                desiredFlags |= AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
+            }
+
+            if (info.eventTypes != desiredEvents || info.flags != desiredFlags || info.notificationTimeout != 100L) {
+                info.eventTypes = desiredEvents;
+                info.flags = desiredFlags;
+                info.notificationTimeout = 100L;
+                setServiceInfo(info);
+            }
         } catch (Throwable ignored) {}
     }
 
@@ -252,14 +353,17 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
             scheduleMuseVoiceScan(160L);
         }
 
-        // 系统截屏或关机菜单出现时，立即取消挂起的按键定时
-        if (clsLow.contains("globalactions") || (pkg.contains("screenshot") && !isLikelyDomesticCircleWindow(OemProfileRegistry.detect(this).romFamily, pkg, clsLow, null))) {
+        // 系统截屏或关机菜单出现时，立即取消挂起的按键定时（使用内存缓存 OemProfile，零 Binder IPC）
+        OemProfileRegistry.OemProfile oem = OemProfileRegistry.detectCached(this);
+        if (clsLow.contains("globalactions") || (pkg.contains("screenshot") && !isLikelyDomesticCircleWindow(oem.romFamily, pkg, clsLow, null))) {
+            lastGlobalActionsOrShotAtMs = SystemClock.uptimeMillis();
             cancelAllPending();
             upSlot.lastShortUpAtMs = 0L;
             downSlot.lastShortUpAtMs = 0L;
             return;
         }
-        if (clsLow.contains("screenshot") && !isLikelyDomesticCircleWindow(OemProfileRegistry.detect(this).romFamily, pkg, clsLow, null)) {
+        if (clsLow.contains("screenshot") && !isLikelyDomesticCircleWindow(oem.romFamily, pkg, clsLow, null)) {
+            lastGlobalActionsOrShotAtMs = SystemClock.uptimeMillis();
             cancelAllPending();
             upSlot.lastShortUpAtMs = 0L;
             downSlot.lastShortUpAtMs = 0L;
@@ -275,17 +379,67 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
         }
 
         // 1. 优先判断：当默认 AI 为 Google 时，国产手机圈选/识屏自动换为谷歌圈选 (CTS)
-        AccessibilityNodeInfo activeRoot = null;
+        //    严格前置过滤包名：普通应用零 getRootInActiveWindow() IPC，彻底杜绝 HyperOS 2 / Android 15 主线程阻塞与返回键失效！
         if (Prefs.isInterceptCircleToGoogleEnabled(this)
-                && Prefs.isGoogleTarget(Prefs.getInterceptReplaceTarget(this))) {
-            try { activeRoot = getRootInActiveWindow(); } catch (Throwable ignored) {}
-            if (tryInterceptDomesticCircleToGoogle(pkg, clsLow, activeRoot, "窗口触发")) {
-                return;
+                && Prefs.isGoogleTarget(Prefs.getInterceptReplaceTarget(this))
+                && isCandidateCirclePackage(oem, pkg)) {
+            AccessibilityNodeInfo activeRoot = null;
+            boolean needNodeInspect = isSharedOemAiCirclePkg(pkg) && !isLikelyDomesticCircleWindow(oem.romFamily, pkg, clsLow, null);
+            try {
+                if (needNodeInspect) {
+                    activeRoot = getRootInActiveWindow();
+                }
+                if (tryInterceptDomesticCircleToGoogle(pkg, clsLow, activeRoot, "窗口触发")) {
+                    return;
+                }
+            } finally {
+                recycleQuietly(activeRoot);
             }
         }
 
         // 2. 语音唤醒 / 官方助手拦截替换
         tryInterceptDomesticAssistant(pkg, clsLow, "窗口触发");
+    }
+
+    private boolean isCandidateCirclePackage(OemProfileRegistry.OemProfile oem, String pkg) {
+        if (pkg == null || pkg.isEmpty()) return false;
+        if (getPackageName().equals(pkg) || isSystemSettingsPackage(pkg)) return false;
+        if (AssistantSetupHelper.PKG_GOOGLE.equals(pkg) || AssistantSetupHelper.PKG_GEMINI.equals(pkg)) return false;
+        if (oem.allCircleInterceptPackages(this).contains(pkg)) return true;
+        String low = pkg.toLowerCase(Locale.ROOT);
+        return isDedicatedCirclePkg(low) || isSharedOemAiCirclePkg(low);
+    }
+
+    private static boolean isDedicatedCirclePkg(String pkgLow) {
+        return pkgLow.equals("com.vivo.contentcatcher")
+                || pkgLow.equals("com.vivo.ai.vision")
+                || pkgLow.equals("com.vivo.ai.circle")
+                || pkgLow.equals("com.miui.contentextension")
+                || pkgLow.equals("com.xiaomi.aiasst.vision")
+                || pkgLow.equals("com.coloros.directui")
+                || pkgLow.equals("com.oplus.directui")
+                || pkgLow.equals("com.heytap.directui")
+                || pkgLow.equals("com.huawei.hitouch")
+                || pkgLow.equals("com.hihonor.hitouch")
+                || pkgLow.equals("com.hihonor.magictext")
+                || pkgLow.equals("com.meizu.aicy.vision")
+                || pkgLow.equals("com.meizu.contentextension");
+    }
+
+    private static boolean isSharedOemAiCirclePkg(String pkg) {
+        if (pkg == null) return false;
+        String pkgLow = pkg.toLowerCase(Locale.ROOT);
+        return pkgLow.startsWith("com.vivo.ai.")
+                || pkgLow.equals("com.vivo.agent")
+                || pkgLow.equals("com.vivo.assistant")
+                || pkgLow.equals("com.vivo.smartshot")
+                || pkgLow.equals("com.miui.voiceassist")
+                || pkgLow.startsWith("com.xiaomi.aiasst.")
+                || pkgLow.equals("com.heytap.speechassist")
+                || pkgLow.equals("com.oplus.speechassist")
+                || pkgLow.equals("com.coloros.speechassist")
+                || pkgLow.startsWith("com.hihonor.")
+                || pkgLow.startsWith("com.huawei.");
     }
 
     private void handleInteractiveWindowsScan() {
@@ -309,12 +463,37 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
         }
         if (windows == null || windows.isEmpty()) return;
 
-        OemProfileRegistry.OemProfile oem = OemProfileRegistry.detect(this);
+        OemProfileRegistry.OemProfile oem = OemProfileRegistry.detectCached(this);
         Set<String> voiceTargets = oem.allInterceptPackages(this);
         Set<String> circleTargets = oem.allCircleInterceptPackages(this);
 
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int screenW = Math.max(1, dm.widthPixels);
+        int screenH = Math.max(1, dm.heightPixels);
+        Rect winBounds = new Rect();
+
         for (AccessibilityWindowInfo win : windows) {
             if (win == null) continue;
+            // 前置跳过输入法、无障碍叠层、分屏条，绝不触发无意义的 win.getRoot() IPC
+            int wType = win.getType();
+            if (wType == AccessibilityWindowInfo.TYPE_INPUT_METHOD
+                    || wType == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY
+                    || wType == AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER) {
+                continue;
+            }
+            // 前置过滤 0x0 或细长边缘手势条窗口（避免 HyperOS 2 侧滑返回边缘窗或后台隐形传送门窗误触发）
+            try {
+                win.getBoundsInScreen(winBounds);
+                if (winBounds.width() < 48 || winBounds.height() < 48) {
+                    continue;
+                }
+            } catch (Throwable ignored) {}
+
+            String winTitle = win.getTitle() != null ? win.getTitle().toString().toLowerCase(Locale.ROOT) : "";
+            if (!capturing && isSystemGestureOrBarTitle(winTitle)) {
+                continue;
+            }
+
             AccessibilityNodeInfo root = null;
             try {
                 root = win.getRoot();
@@ -324,12 +503,11 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
                 String winPkg = pCs.toString();
                 if (getPackageName().equals(winPkg) || isSystemSettingsPackage(winPkg)) continue;
 
-                String winTitle = win.getTitle() != null ? win.getTitle().toString().toLowerCase(Locale.ROOT) : "";
                 if (capturing) {
                     if (!isIgnoredCapturePackage(winPkg)
                             && (voiceTargets.contains(winPkg)
                             || circleTargets.contains(winPkg)
-                            || win.getType() == AccessibilityWindowInfo.TYPE_SYSTEM
+                            || wType == AccessibilityWindowInfo.TYPE_SYSTEM
                             || win.isActive()
                             || isLikelyOfficialAssistantWindow(oem.romFamily, winPkg, winTitle)
                             || isLikelyDomesticCircleWindow(oem.romFamily, winPkg, winTitle, root))) {
@@ -339,8 +517,10 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
                     continue;
                 }
 
-                // 优先检测国产圈选浮层 -> 自动切谷歌圈选（仅默认 AI 为 Google 时）
+                // 优先检测国产圈选浮层 -> 自动切谷歌圈选（要求浮层具备真实可见面积，防止 HyperOS 隐藏传送门窗误触）
                 if (circleInterceptOn
+                        && winBounds.width() >= screenW * 0.25f
+                        && winBounds.height() >= screenH * 0.12f
                         && (circleTargets.contains(winPkg)
                         || isLikelyDomesticCircleWindow(oem.romFamily, winPkg, winTitle, root))) {
                     if (tryInterceptDomesticCircleToGoogle(winPkg, winTitle, root, "圈选浮层")) {
@@ -355,8 +535,48 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
                     return;
                 }
             } catch (Throwable ignored) {
+            } finally {
+                recycleQuietly(root);
             }
         }
+    }
+
+    private static boolean isSystemGestureOrBarTitle(String titleLow) {
+        if (titleLow == null || titleLow.isEmpty()) return false;
+        return titleLow.contains("statusbar") || titleLow.contains("navigationbar")
+                || titleLow.contains("edgeback") || titleLow.contains("edge_back")
+                || titleLow.contains("gesture") || titleLow.contains("inputmethod");
+    }
+
+    private static void recycleQuietly(AccessibilityNodeInfo node) {
+        if (node == null) return;
+        try {
+            node.recycle();
+        } catch (Throwable ignored) {}
+    }
+
+    private boolean isInterceptCircuitMuted(String pkg) {
+        if (pkg == null || pkg.isEmpty()) return false;
+        return pkg.equals(circuitMutedPkg) && SystemClock.uptimeMillis() < circuitMutedUntilMs;
+    }
+
+    private boolean recordAndCheckCircuitBreaker(String pkg) {
+        long now = SystemClock.uptimeMillis();
+        if (pkg == null) return false;
+        if (!pkg.equals(circuitPkg) || (now - circuitWindowStartMs) > CIRCUIT_WINDOW_MS) {
+            circuitPkg = pkg;
+            circuitWindowStartMs = now;
+            circuitHitCount = 1;
+            return false;
+        }
+        circuitHitCount++;
+        if (circuitHitCount > CIRCUIT_MAX_HITS) {
+            circuitMutedPkg = pkg;
+            circuitMutedUntilMs = now + CIRCUIT_MUTE_MS;
+            LogStore.warn("拦截熔断保护：[" + pkg + "] 在 10 秒内连续触发多次，已静默暂停该包拦截 25 秒以防卡屏");
+            return true;
+        }
+        return false;
     }
 
     private boolean tryInterceptDomesticCircleToGoogle(String pkg, String clsLow,
@@ -368,14 +588,17 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
 
         long now = SystemClock.uptimeMillis();
         if (now - lastInterceptAtMs < INTERCEPT_COOLDOWN_MS) return false;
+        if (isInterceptCircuitMuted(pkg)) return false;
 
-        OemProfileRegistry.OemProfile oem = OemProfileRegistry.detect(this);
+        OemProfileRegistry.OemProfile oem = OemProfileRegistry.detectCached(this);
         Set<String> circleTargets = oem.allCircleInterceptPackages(this);
         boolean matched = circleTargets.contains(pkg)
                 || isLikelyDomesticCircleWindow(oem.romFamily, pkg, clsLow, rootNode);
         if (!matched) return false;
+        if (recordAndCheckCircuitBreaker(pkg)) return false;
 
         lastInterceptAtMs = now;
+        lastGlobalInterceptAtMs = now;
         LogStore.ok("拦截国产圈选 [" + pkg + "] (" + triggerSource + ") -> 切换谷歌圈选");
 
         // 1. 先退出国产圈选遮罩层，避免谷歌圈选截到国产遮罩
@@ -426,36 +649,13 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
         }
 
         // 专属国产识屏/圈搜包名直接命中
-        if (pkgLow.equals("com.vivo.contentcatcher")
-                || pkgLow.equals("com.vivo.ai.vision")
-                || pkgLow.equals("com.vivo.ai.circle")
-                || pkgLow.equals("com.miui.contentextension")
-                || pkgLow.equals("com.xiaomi.aiasst.vision")
-                || pkgLow.equals("com.coloros.directui")
-                || pkgLow.equals("com.oplus.directui")
-                || pkgLow.equals("com.heytap.directui")
-                || pkgLow.equals("com.huawei.hitouch")
-                || pkgLow.equals("com.hihonor.hitouch")
-                || pkgLow.equals("com.hihonor.magictext")
-                || pkgLow.equals("com.meizu.aicy.vision")
-                || pkgLow.equals("com.meizu.contentextension")) {
+        if (isDedicatedCirclePkg(pkgLow)) {
             return true;
         }
 
         // 共享 AI / 截屏包名（如 OriginOS 小V圈搜 2.0、HyperOS 超级小爱圈屏、ColorOS 小布识屏）：
         // 必须命中圈搜类名/标题或窗口内明确的圈搜提示文案，避免误触普通语音助手或普通截屏
-        boolean isSharedOemAiPkg = pkgLow.startsWith("com.vivo.ai.")
-                || pkgLow.equals("com.vivo.agent")
-                || pkgLow.equals("com.vivo.assistant")
-                || pkgLow.equals("com.vivo.smartshot")
-                || pkgLow.equals("com.miui.voiceassist")
-                || pkgLow.startsWith("com.xiaomi.aiasst.")
-                || pkgLow.equals("com.heytap.speechassist")
-                || pkgLow.equals("com.oplus.speechassist")
-                || pkgLow.equals("com.coloros.speechassist")
-                || pkgLow.startsWith("com.hihonor.")
-                || pkgLow.startsWith("com.huawei.");
-        if (!isSharedOemAiPkg) return false;
+        if (!isSharedOemAiCirclePkg(pkgLow)) return false;
 
         if (c.contains("circle") || c.contains("quansou") || c.contains("screensearch")
                 || c.contains("screen_search") || c.contains("vision") || c.contains("hitouch")
@@ -485,6 +685,7 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
         lastCapturedPkg = pkg;
         lastCapturedClass = cls == null ? "" : cls;
         captureUntilMs = 0L;
+        applyDynamicServiceInfo();
         LogStore.ok("捕捉到候选窗口: " + pkg + (lastCapturedClass.isEmpty() ? "" : (" / " + lastCapturedClass)));
         Runnable cb = captureCallback;
         if (cb != null) handler.post(cb);
@@ -497,11 +698,13 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
 
         long now = SystemClock.uptimeMillis();
         if (now - lastInterceptAtMs < INTERCEPT_COOLDOWN_MS) return;
+        if (isInterceptCircuitMuted(pkg)) return;
 
-        OemProfileRegistry.OemProfile oem = OemProfileRegistry.detect(this);
+        OemProfileRegistry.OemProfile oem = OemProfileRegistry.detectCached(this);
         Set<String> targets = oem.allInterceptPackages(this);
         boolean matched = targets.contains(pkg) || isLikelyOfficialAssistantWindow(oem.romFamily, pkg, clsLow);
         if (!matched) return;
+        if (recordAndCheckCircuitBreaker(pkg)) return;
 
         String replaceTargetId = Prefs.getInterceptReplaceTarget(this);
         AiTargetCatalog.AiItem replaceItem = AiTargetCatalog.find(replaceTargetId);
@@ -510,6 +713,7 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
         }
 
         lastInterceptAtMs = now;
+        lastGlobalInterceptAtMs = now;
         LogStore.ok("拦截国产语音助手 [" + pkg + "] (" + triggerSource + ") -> 转接 " + replaceItem.shortName);
 
         // 1. 先退掉国产助手语音窗口
@@ -581,6 +785,14 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
         int code = event.getKeyCode();
         if (code != KeyEvent.KEYCODE_VOLUME_UP && code != KeyEvent.KEYCODE_VOLUME_DOWN) {
             return false;
+        }
+        int rawAction = event.getAction();
+        if (rawAction == KeyEvent.ACTION_DOWN) {
+            anyVolumeKeyHeld = true;
+            lastAnyVolumeKeyAtMs = SystemClock.uptimeMillis();
+        } else if (rawAction == KeyEvent.ACTION_UP) {
+            anyVolumeKeyHeld = false;
+            lastAnyVolumeKeyAtMs = SystemClock.uptimeMillis();
         }
         if (!Prefs.isVolumeTriggerEnabled(this)) {
             return false;

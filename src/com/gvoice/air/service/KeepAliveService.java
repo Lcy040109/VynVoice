@@ -23,6 +23,7 @@ import com.gvoice.air.core.Prefs;
 import com.gvoice.air.core.RootBridge;
 import com.gvoice.air.core.ShizukuBridge;
 import com.gvoice.air.engine.AssistantSetupHelper;
+import com.gvoice.air.engine.RootPowerKeyWatcher;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -141,6 +142,7 @@ public class KeepAliveService extends Service {
         activeInstance = this;
         promoteToForeground();
         registerA11yObserver();
+        RootPowerKeyWatcher.syncState(this);
         mainHandler.removeCallbacks(periodicCheckTask);
         mainHandler.postDelayed(periodicCheckTask, HEALTH_CHECK_INTERVAL_MS);
     }
@@ -153,6 +155,7 @@ public class KeepAliveService extends Service {
         }
         promoteToForeground();
         circuitBroken = false;
+        RootPowerKeyWatcher.syncState(this);
         if (Prefs.isA11yAutoHealEnabled(this)
                 && Prefs.hasAnyA11yFeatureEnabled(this)
                 && !VolumeKeyAccessibilityService.isRunning()) {
@@ -168,6 +171,9 @@ public class KeepAliveService extends Service {
         mainHandler.removeCallbacks(scheduledHealTask);
         mainHandler.removeCallbacks(periodicCheckTask);
         unregisterA11yObserver();
+        if (!VolumeKeyAccessibilityService.isRunning() || !RootPowerKeyWatcher.shouldRun(this)) {
+            RootPowerKeyWatcher.stop();
+        }
         try {
             healExec.shutdownNow();
         } catch (Throwable ignored) {}
@@ -222,7 +228,9 @@ public class KeepAliveService extends Service {
 
         boolean a11yOn = VolumeKeyAccessibilityService.isRunning();
         boolean hidden = Prefs.isHideFromRecents(this);
+        boolean rootPwrOn = RootPowerKeyWatcher.isActive();
         String text = (a11yOn ? "无障碍运行中" : "无障碍守护待命")
+                + (rootPwrOn ? " · Root电源键直通中" : "")
                 + (hidden ? " · 最近任务已隐身" : " · 后台保活运行中");
 
         Notification.Builder b = Build.VERSION.SDK_INT >= 26

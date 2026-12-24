@@ -88,6 +88,14 @@ public final class RootBridge {
         return cachedManagerLabel;
     }
 
+    public static String getResolvedSuBin() {
+        if (cachedSuBin != null && !cachedSuBin.equals("su") && new File(cachedSuBin).exists()) {
+            return cachedSuBin;
+        }
+        hasSuBinary();
+        return (cachedSuBin != null && new File(cachedSuBin).exists()) ? cachedSuBin : "su";
+    }
+
     public static void clearCache() {
         cachedGranted = null;
         cachedManagerLabel = "";
@@ -182,7 +190,7 @@ public final class RootBridge {
             int n;
             int total = 0;
             while ((n = in.read(buf)) > 0) {
-                if (total < 16384) {
+                if (total < 131072) {
                     dst.write(buf, 0, n);
                     total += n;
                 }

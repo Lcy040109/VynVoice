@@ -48,6 +48,7 @@ import com.gvoice.air.core.UpdateChecker;
 import com.gvoice.air.engine.AiTargetCatalog;
 import com.gvoice.air.engine.AssistantSetupHelper;
 import com.gvoice.air.engine.GoogleTriggerEngine;
+import com.gvoice.air.engine.RootPowerKeyWatcher;
 import com.gvoice.air.engine.RootSystemPatcher;
 import com.gvoice.air.service.KeepAliveService;
 import com.gvoice.air.service.VolumeKeyAccessibilityService;
@@ -164,6 +165,12 @@ public class MainActivity extends Activity implements LogStore.Listener {
 
     private final Shizuku.OnBinderReceivedListener binderReceivedListener = () -> mainHandler.post(this::refreshEnv);
     private final Shizuku.OnBinderDeadListener binderDeadListener = () -> mainHandler.post(this::refreshEnv);
+    private final RootPowerKeyWatcher.StateListener powerWatcherListener = () -> mainHandler.post(() -> {
+        if (!isFinishing() && !isDestroyed()) {
+            syncRootModeViews();
+            KeepAliveService.notifyStateChanged();
+        }
+    });
     private final Shizuku.OnRequestPermissionResultListener permResultListener = (code, grantResult) -> mainHandler.post(() -> {
         if (grantResult == PackageManager.PERMISSION_GRANTED) {
             LogStore.ok("Shizuku 授权已通过 (UID " + ShizukuBridge.getServerUid() + ")");
@@ -196,6 +203,7 @@ public class MainActivity extends Activity implements LogStore.Listener {
                 Shizuku.addRequestPermissionResultListener(permResultListener);
             } catch (Throwable ignored) {}
             LogStore.addListener(this);
+            RootPowerKeyWatcher.addStateListener(powerWatcherListener);
 
             syncPrimaryAiViews();
             syncRootModeViews();
@@ -210,7 +218,10 @@ public class MainActivity extends Activity implements LogStore.Listener {
 
             if (Prefs.isRootModeEnabled(this)) {
                 runBg(() -> {
-                    RootBridge.checkAndRequestRoot();
+                    boolean ok = RootBridge.checkAndRequestRoot();
+                    if (ok) {
+                        RootPowerKeyWatcher.syncState(this);
+                    }
                     mainHandler.post(() -> {
                         if (!isDestroyed() && !isFinishing()) {
                             syncRootModeViews();
@@ -315,6 +326,7 @@ public class MainActivity extends Activity implements LogStore.Listener {
             bgExec.shutdownNow();
         } catch (Throwable ignored) {}
         LogStore.removeListener(this);
+        RootPowerKeyWatcher.removeStateListener(powerWatcherListener);
         try {
             Shizuku.removeBinderReceivedListener(binderReceivedListener);
             Shizuku.removeBinderDeadListener(binderDeadListener);
@@ -893,6 +905,7 @@ public class MainActivity extends Activity implements LogStore.Listener {
             heroModelValueBadge.setText(shortName);
         }
         syncRootModeViews();
+        VolumeKeyAccessibilityService.syncServiceInfoIfRunning(this);
         for (Map.Entry<String, TextView> e : heroAiChips.entrySet()) {
             boolean active = e.getKey().equals(primaryId);
             TextView chip = e.getValue();
@@ -1011,7 +1024,12 @@ public class MainActivity extends Activity implements LogStore.Listener {
         rootPowerKeySeg.setOnSelectListener(idx -> {
             boolean wantPwr = (idx == 0);
             Prefs.setRootPatchPowerKey(this, wantPwr);
-            LogStore.info("Root 电源键策略设为: " + (wantPwr ? "直唤默认 AI" : "仅改默认助理(保留原厂电源键)"));
+            if (wantPwr) {
+                RootPowerKeyWatcher.syncState(this);
+            } else {
+                RootPowerKeyWatcher.stop();
+            }
+            LogStore.info("Root 电源键策略设为: " + (wantPwr ? "直唤默认 AI（含底层直通）" : "仅改默认助理(保留原厂电源键)"));
             syncRootModeViews();
         });
         LinearLayout.LayoutParams segLp = new LinearLayout.LayoutParams(
@@ -1156,6 +1174,7 @@ public class MainActivity extends Activity implements LogStore.Listener {
                         Prefs.setRootModeEnabled(this, true);
                         if (rootModeSwitch != null) rootModeSwitch.setChecked(true, true);
                     }
+                    RootPowerKeyWatcher.syncState(this);
                     LogStore.ok("Root 自检通过：" + RootBridge.getManagerLabel());
                     toast("Root 已授权：" + RootBridge.getManagerLabel());
                 } else {
@@ -1172,6 +1191,7 @@ public class MainActivity extends Activity implements LogStore.Listener {
         if (rootSwitchBusy) return;
         if (!enable) {
             Prefs.setRootModeEnabled(this, false);
+            RootPowerKeyWatcher.stop();
             LogStore.info("已关闭 Root 系统层模式，切回免 Root / Shizuku 通道");
             syncRootModeViews();
             refreshEnv();
@@ -1181,6 +1201,10 @@ public class MainActivity extends Activity implements LogStore.Listener {
         toast("正在申请 Root (UID 0) 权限…");
         runBg(() -> {
             boolean granted = RootBridge.checkAndRequestRoot();
+            if (granted) {
+                Prefs.setRootModeEnabled(this, true);
+                RootPowerKeyWatcher.syncState(this);
+            }
             mainHandler.post(() -> {
                 rootSwitchBusy = false;
                 if (isDestroyed() || isFinishing()) return;
@@ -1206,7 +1230,8 @@ public class MainActivity extends Activity implements LogStore.Listener {
         boolean granted = RootBridge.isGrantedCached();
         boolean hasSu = RootBridge.hasSuBinary();
         boolean patchPwr = Prefs.isRootPatchPowerKey(this);
-        Set<String> frozen = Prefs.getRootFrozenPackages(this);
+        boolean pwrWatcherOn = RootPowerKeyWatcher.isActive();
+        Set<String> frozen = RootSystemPatcher.getEffectiveFrozenPackages(this, oemProfile);
 
         int iconAccent;
         if (enabled && granted) {
@@ -1254,8 +1279,13 @@ public class MainActivity extends Activity implements LogStore.Listener {
             }
         }
         if (rootTelePowerTv != null) {
-            rootTelePowerTv.setText(patchPwr ? "直唤默认 AI" : "保留原厂电源");
-            rootTelePowerTv.setTextColor(patchPwr ? theme.accent : theme.textSecondary);
+            if (enabled && granted && patchPwr && pwrWatcherOn) {
+                rootTelePowerTv.setText("底层直通中");
+                rootTelePowerTv.setTextColor(theme.ok);
+            } else {
+                rootTelePowerTv.setText(patchPwr ? "直唤默认 AI" : "保留原厂电源");
+                rootTelePowerTv.setTextColor(patchPwr ? theme.accent : theme.textSecondary);
+            }
         }
         if (rootTeleBackupTv != null) {
             if (!frozen.isEmpty()) {
@@ -1283,6 +1313,13 @@ public class MainActivity extends Activity implements LogStore.Listener {
             StringBuilder sb = new StringBuilder();
             sb.append("当前联动目标：").append(target);
             sb.append(" · 适配 ").append(oemProfile.romName);
+            if (enabled && granted && patchPwr) {
+                if (pwrWatcherOn) {
+                    sb.append("\n电源键底层直通：运行中 · ").append(RootPowerKeyWatcher.getActiveDeviceSummary());
+                } else if (!RootPowerKeyWatcher.getLastStatusMessage().isEmpty()) {
+                    sb.append("\n电源键底层直通：").append(RootPowerKeyWatcher.getLastStatusMessage());
+                }
+            }
             if (!frozen.isEmpty()) {
                 sb.append("\n已冻结官方包：").append(TextUtils.join(", ", frozen));
             } else if (Prefs.hasRootBackup(this)) {
@@ -1312,7 +1349,7 @@ public class MainActivity extends Activity implements LogStore.Listener {
     }
 
     private void runRootFreezeToggle() {
-        Set<String> frozen = Prefs.getRootFrozenPackages(this);
+        Set<String> frozen = RootSystemPatcher.getEffectiveFrozenPackages(this, oemProfile);
         if (!frozen.isEmpty()) {
             toast("正在恢复已冻结的官方语音助手…");
             runBg(() -> {
@@ -1326,9 +1363,11 @@ public class MainActivity extends Activity implements LogStore.Listener {
             });
             return;
         }
+        String targetName = AiTargetCatalog.shortName(Prefs.getInterceptReplaceTarget(this));
         new AlertDialog.Builder(this)
                 .setTitle("冻结「" + oemProfile.officialAssistantName + "」？")
-                .setMessage("将通过可逆的 pm disable-user 冻结官方自带语音助手弹窗（不删包、不影响系统底层 AI 引擎），彻底消除长按电源键闪屏；随时可点击一键恢复。")
+                .setMessage("将通过可逆的 pm disable-user 冻结官方自带语音助手弹窗（不删包、不影响系统底层 AI 引擎），彻底消除长按电源键闪屏。\n\n"
+                        + "若上方策略为「直唤默认 AI」，GVoice Air 将自动开启 Root 底层电源键直通监听，长按电源键可直接唤起「" + targetName + "」（随时可一键恢复或还原）。")
                 .setPositiveButton("确认冻结", (d, w) -> {
                     toast("正在安全冻结官方语音助手…");
                     runBg(() -> {
@@ -1411,6 +1450,7 @@ public class MainActivity extends Activity implements LogStore.Listener {
                 Prefs.isInterceptOfficialEnabled(this),
                 v -> {
                     Prefs.setInterceptOfficialEnabled(this, v);
+                    VolumeKeyAccessibilityService.syncServiceInfoIfRunning(this);
                     LogStore.info("语音唤醒/官方助手拦截: " + (v ? "已开启" : "已关闭"));
                     if (v && !AssistantSetupHelper.isAccessibilityEnabled(this)) {
                         toast("请先开启 GVoice Air 无障碍服务");
@@ -1423,6 +1463,7 @@ public class MainActivity extends Activity implements LogStore.Listener {
                 Prefs.isInterceptCircleToGoogleEnabled(this),
                 v -> {
                     Prefs.setInterceptCircleToGoogleEnabled(this, v);
+                    VolumeKeyAccessibilityService.syncServiceInfoIfRunning(this);
                     LogStore.info("国产圈选自动换谷歌圈选: " + (v ? "已开启" : "已关闭"));
                     if (v && !AssistantSetupHelper.isAccessibilityEnabled(this)) {
                         toast("请先开启 GVoice Air 无障碍服务");
@@ -1433,7 +1474,10 @@ public class MainActivity extends Activity implements LogStore.Listener {
                 "悬浮语音窗深度扫描（语音唤醒推荐）",
                 "捕获底部语音条 / 悬浮球 / 圈选遮罩等非全屏窗口，显著提升拦截命中率",
                 Prefs.isInterceptOverlayScanEnabled(this),
-                v -> Prefs.setInterceptOverlayScanEnabled(this, v));
+                v -> {
+                    Prefs.setInterceptOverlayScanEnabled(this, v);
+                    VolumeKeyAccessibilityService.syncServiceInfoIfRunning(this);
+                });
 
         addSwitchRow(card,
                 "Shizuku / Root 强力释麦与减闪屏",
@@ -1554,6 +1598,7 @@ public class MainActivity extends Activity implements LogStore.Listener {
         volMasterSwitch = addSwitchRow(card, "启用实体音量键触发", "总开关：关闭后收起全部分项并将音量键交还系统",
                 volEnabled, v -> {
                     Prefs.setVolumeTriggerEnabled(this, v);
+                    VolumeKeyAccessibilityService.syncServiceInfoIfRunning(this);
                     setVolSubControlsVisible(v, true);
                     LogStore.info("实体音量键总开关: " + (v ? "已开启" : "已关闭"));
                 });
@@ -1613,6 +1658,7 @@ public class MainActivity extends Activity implements LogStore.Listener {
     private void resetAllKeyBindingsWithFeedback() {
         Prefs.resetKeyBindingsToOemDefaults(this);
         syncKeyBindingViewsFromPrefs();
+        VolumeKeyAccessibilityService.syncServiceInfoIfRunning(this);
         LogStore.ok("已重置 " + oemProfile.romName + " 零冲突默认按键与时长 (480ms / 280ms)");
         toast("已恢复本机默认按键与时长 (480ms / 280ms)");
     }
@@ -1670,8 +1716,10 @@ public class MainActivity extends Activity implements LogStore.Listener {
                 !Prefs.TARGET_NONE.equals(Prefs.getSlotTarget(this, slotKey)));
         pill.setContentDescription(title);
         slotSwitches.put(slotKey, pill);
-        pill.setOnCheckedChangeListener(on -> Prefs.setSlotTarget(this, slotKey,
-                on ? "default" : Prefs.TARGET_NONE));
+        pill.setOnCheckedChangeListener(on -> {
+            Prefs.setSlotTarget(this, slotKey, on ? "default" : Prefs.TARGET_NONE);
+            VolumeKeyAccessibilityService.syncServiceInfoIfRunning(this);
+        });
         row.addView(pill);
     }
 
@@ -2282,6 +2330,8 @@ public class MainActivity extends Activity implements LogStore.Listener {
             }
         }
         changelogSubPageOpen = true;
+        changelogSubPage.setClickable(true);
+        changelogSubPage.setFocusable(true);
         animateSubPageEnter(changelogSubPage);
         syncSubPageBackCallback();
     }
@@ -2289,6 +2339,8 @@ public class MainActivity extends Activity implements LogStore.Listener {
     private void closeChangelogSubPage() {
         if (changelogSubPage == null || !changelogSubPageOpen) return;
         changelogSubPageOpen = false;
+        changelogSubPage.setClickable(false);
+        changelogSubPage.setFocusable(false);
         animateSubPageExit(changelogSubPage, () -> {
             if (!changelogSubPageOpen) {
                 changelogSubPage.setVisibility(View.GONE);
@@ -2522,6 +2574,8 @@ public class MainActivity extends Activity implements LogStore.Listener {
             }
         }
         logSubPageOpen = true;
+        logSubPage.setClickable(true);
+        logSubPage.setFocusable(true);
         refreshLogs();
         animateSubPageEnter(logSubPage);
         syncSubPageBackCallback();
@@ -2530,6 +2584,8 @@ public class MainActivity extends Activity implements LogStore.Listener {
     private void closeLogSubPage() {
         if (logSubPage == null || !logSubPageOpen) return;
         logSubPageOpen = false;
+        logSubPage.setClickable(false);
+        logSubPage.setFocusable(false);
         animateSubPageExit(logSubPage, () -> {
             if (!logSubPageOpen) {
                 logSubPage.setVisibility(View.GONE);

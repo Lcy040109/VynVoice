@@ -26,8 +26,18 @@ public final class ChangelogRegistry {
 
     private static final List<Release> RELEASES = Arrays.asList(
             new Release(
-                    "v1.9.6",
+                    "v1.9.7",
                     "最新正式版",
+                    "修复 Root 冻结官方助手后长按电源键无响应 · 修复小米 15 / HyperOS 2 卡屏与返回键失灵",
+                    Arrays.asList(
+                            "新增 Root 底层物理电源键直通守护（RootPowerKeyWatcher）：在 ColorOS 15 / OriginOS / HyperOS 国行等硬编码官方助手的 ROM 中，冻结小布/小V/小爱或将默认 AI 设为 Muse / DeepSeek / Claude / 豆包等非系统原生助理时，通过 UID 0 精准监听实体电源键节点（严格剔除触摸屏与传感器，待机 0% CPU），长按电源键直接唤起当前所选 AI，彻底修复「冻结官方助手后长按电源键直接出不来了」的问题，并完整避让短按锁屏、息屏亮屏、通话、截屏与电源+音量关机菜单。",
+                            "修复 RootSystemPatcher 写入与还原：补齐 ColorOS 14/15 真实系统键 system/quick_turn_on_voice_assistant 的增量备份、写入与一键还原；清理残留或已冻结的 voice_interaction_service；支持非系统助理目标独立写入电源键直通；恢复/还原自动识别系统实际已禁用的官方包。",
+                            "彻底修复小米 15（HyperOS 2 / Android 15）偶发卡屏与返回键/侧滑返回无法使用的问题：缓存 OemProfile 消除无障碍事件路径上的高频 PackageManager/Settings Binder IPC；普通应用零 getRootInActiveWindow() 查询；浮层扫描前置过滤输入法、系统栏与细长手势边缘窗并增加可见面积校验与同包连触 25 秒熔断保护；新增无障碍动态标志精简（关闭音量键手势时自动卸除 FLAG_REQUEST_FILTER_KEY_EVENTS，返回键彻底零经过本服务）；加固透明快捷中转页为不可触控/不可聚焦防止遮挡。"
+                    )
+            ),
+            new Release(
+                    "v1.9.6",
+                    "圈搜独立版",
                     "模型列表新增「谷歌圈搜」独立选项 · 主按钮智能去重通栏放大",
                     Arrays.asList(
                             "首页「默认 AI 模型」展开网格直接加入「谷歌圈搜」胶囊，可直接将默认 AI、音量键手势、语音拦截与快捷磁贴一键设为谷歌圈搜。",

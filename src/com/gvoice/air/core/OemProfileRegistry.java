@@ -103,7 +103,29 @@ public final class OemProfileRegistry {
         }
     }
 
+    private static volatile OemProfile cachedProfile = null;
+    private static volatile long cachedProfileAtMs = 0L;
+    private static final long PROFILE_CACHE_TTL_MS = 30_000L;
+
     private OemProfileRegistry() {}
+
+    /**
+     * 轻量内存缓存版 ROM/助手配置探测（30s TTL），供无障碍高频事件路径零 Binder IPC 调用，
+     * 彻底避免在 HyperOS 2 / Android 15 主线程频繁查询 PackageManager / Settings 引发卡屏或返回键阻塞。
+     */
+    public static OemProfile detectCached(Context ctx) {
+        long now = android.os.SystemClock.uptimeMillis();
+        OemProfile p = cachedProfile;
+        if (p != null && (now - cachedProfileAtMs) < PROFILE_CACHE_TTL_MS) {
+            return p;
+        }
+        return detect(ctx);
+    }
+
+    public static void invalidateCache() {
+        cachedProfile = null;
+        cachedProfileAtMs = 0L;
+    }
 
     public static OemProfile detect(Context ctx) {
         DeviceDetector.Profile dev = DeviceDetector.detect(ctx);
@@ -370,11 +392,14 @@ public final class OemProfileRegistry {
             if (hasPkg(ctx, p)) installedOfficial.add(p);
         }
 
-        return new OemProfile(
+        OemProfile result = new OemProfile(
                 fam, dev.romName, dev.brandGroup, assistName, wakePhrase, circleName,
                 assistPkgs, circlePkgs, safeFreezePkgs,
                 installedOfficial, summary, a11yShortcutOn, adv, defs
         );
+        cachedProfile = result;
+        cachedProfileAtMs = android.os.SystemClock.uptimeMillis();
+        return result;
     }
 
     private static void fillStandardSafeSlots(Map<String, SlotAdvice> adv, Map<String, String> defs, String romLabel) {
