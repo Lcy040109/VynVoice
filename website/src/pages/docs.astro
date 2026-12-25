@@ -1,0 +1,8 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import DocsView from '../components/DocsView.astro';
+import { DICT } from '../i18n/translations';
+---
+<BaseLayout locale="zh-CN" pageKey="docs" title={DICT['zh-CN'].nav.docs}>
+  <DocsView locale="zh-CN" />
+</BaseLayout>

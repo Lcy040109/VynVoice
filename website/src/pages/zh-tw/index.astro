@@ -1,0 +1,10 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import HomeView from '../../components/HomeView.astro';
+import { getLatestRelease } from '../../lib/releases';
+
+const latest = await getLatestRelease();
+---
+<BaseLayout locale="zh-TW" pageKey="home">
+  <HomeView locale="zh-TW" latest={latest} />
+</BaseLayout>

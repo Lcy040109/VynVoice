@@ -1,0 +1,189 @@
+---
+import { DICT, type Locale } from '../i18n/translations';
+import {
+  extractReleaseBullets,
+  formatDate,
+  GITHUB_ISSUES_URL,
+  GITHUB_REPO_URL,
+  type ReleaseInfo,
+} from '../lib/releases';
+
+interface Props {
+  locale: Locale;
+  releases: ReleaseInfo[];
+}
+
+const { locale, releases } = Astro.props;
+const t = DICT[locale];
+const base = import.meta.env.BASE_URL;
+const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+
+const donateCopy = {
+  'zh-CN': {
+    title: '自愿赞赏支持',
+    subtitle: 'VynVoice（灵语）完全免费开源，所有功能均无任何限制。如软件对您有帮助，可通过下方二维码自愿支持：',
+    disclaimer: '我已了解 VynVoice 为免费开源软件，赞赏纯属自愿无偿支持，不涉及功能解锁或商业售后义务',
+    wechat: '微信支付',
+    alipay: '支付宝',
+    redpacket: '支付宝扫码领红包',
+  },
+  'zh-TW': {
+    title: '自願贊助支持',
+    subtitle: 'VynVoice（靈語）完全免費開源，所有功能均無任何限制。如軟體對您有幫助，可透過下方二維碼自願支持：',
+    disclaimer: '我已了解 VynVoice 為免費開源軟體，贊助純屬自願無償支持，不涉及功能解鎖或商業售後義務',
+    wechat: '微信支付',
+    alipay: '支付寶',
+    redpacket: '支付寶掃碼領紅包',
+  },
+  en: {
+    title: 'Voluntary Support',
+    subtitle: 'VynVoice is 100% free and open source with all features unlocked. If you find it useful, voluntary support is appreciated:',
+    disclaimer: 'I understand VynVoice is free open-source software and any support is purely voluntary with no paid unlocks.',
+    wechat: 'WeChat Pay',
+    alipay: 'Alipay',
+    redpacket: 'Alipay Red Packet',
+  },
+}[locale];
+---
+
+<section class="mx-auto max-w-5xl px-4 py-12 sm:px-6 sm:py-16">
+  <div class="max-w-3xl">
+    <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">
+      <span class="vv-gradient-text">{t.about.title}</span>
+    </h1>
+    <p class="mt-3 text-sm leading-relaxed text-[var(--vv-text-muted)] sm:text-base">
+      {t.about.subtitle}
+    </p>
+  </div>
+
+  <!-- Repository & Feedback -->
+  <div class="vv-glass mt-8 rounded-3xl p-6 sm:p-8">
+    <h2 class="text-xl font-bold">{t.about.repoTitle}</h2>
+    <p class="mt-2.5 text-sm leading-relaxed text-[var(--vv-text-muted)]">{t.about.repoBody}</p>
+    <div class="mt-5 flex flex-wrap gap-3">
+      <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer" class="vv-btn-primary rounded-2xl px-5 py-2.5 text-sm font-bold">
+        {t.about.repoBtn} ↗
+      </a>
+      <a href={GITHUB_ISSUES_URL} target="_blank" rel="noopener noreferrer" class="vv-btn-secondary rounded-2xl px-5 py-2.5 text-sm font-semibold">
+        {t.about.issuesBtn} ↗
+      </a>
+    </div>
+  </div>
+
+  <!-- License & Attribution -->
+  <div class="vv-glass mt-6 rounded-3xl p-6 sm:p-8">
+    <h2 class="text-xl font-bold">{t.about.licenseTitle}</h2>
+    <p class="mt-2.5 text-sm leading-relaxed text-[var(--vv-text-muted)]">{t.about.licenseBody}</p>
+
+    <h3 class="mt-5 text-sm font-bold">{t.about.thirdPartyTitle}</h3>
+    <ul class="mt-3 space-y-2 text-sm text-[var(--vv-text-muted)]">
+      <li>
+        · <a href="https://github.com/RikkaApps/Shizuku-API" target="_blank" rel="noopener noreferrer" class="text-[var(--vv-accent-cyan)] hover:underline">RikkaApps / Shizuku-API</a> — MIT License
+      </li>
+      <li>
+        · <a href="https://github.com/LSPosed/AndroidHiddenApiBypass" target="_blank" rel="noopener noreferrer" class="text-[var(--vv-accent-cyan)] hover:underline">LSPosed / AndroidHiddenApiBypass</a> — Apache License 2.0
+      </li>
+    </ul>
+
+    <div class="mt-5 flex flex-wrap gap-3 text-xs font-semibold">
+      <a href={`${GITHUB_REPO_URL}/blob/main/LICENSE`} target="_blank" rel="noopener noreferrer" class="vv-btn-secondary rounded-xl px-4 py-2">
+        LICENSE (Apache-2.0) ↗
+      </a>
+      <a href={`${GITHUB_REPO_URL}/blob/main/NOTICE`} target="_blank" rel="noopener noreferrer" class="vv-btn-secondary rounded-xl px-4 py-2">
+        NOTICE ↗
+      </a>
+    </div>
+  </div>
+
+  <!-- Privacy Policy -->
+  <div id="privacy" class="vv-glass mt-6 scroll-mt-24 rounded-3xl p-6 sm:p-8">
+    <h2 class="text-xl font-bold">{t.about.privacyTitle}</h2>
+    <div class="mt-5 grid gap-4 sm:grid-cols-2">
+      {t.about.privacyPoints.map((pt) => (
+        <div class="rounded-2xl border border-[var(--vv-border)] bg-indigo-500/5 p-4">
+          <h3 class="text-sm font-bold text-[var(--vv-text)]">{pt.title}</h3>
+          <p class="mt-1.5 text-xs leading-relaxed text-[var(--vv-text-muted)]">{pt.desc}</p>
+        </div>
+      ))}
+    </div>
+  </div>
+
+  <!-- Voluntary Support (3 QR codes with disclaimer checkbox) -->
+  <div id="support" class="vv-glass mt-6 scroll-mt-24 rounded-3xl p-6 sm:p-8">
+    <h2 class="text-xl font-bold">{donateCopy.title}</h2>
+    <p class="mt-2 text-sm text-[var(--vv-text-muted)]">{donateCopy.subtitle}</p>
+
+    <label class="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl border border-[var(--vv-border)] bg-indigo-500/5 p-4 text-sm">
+      <input id="vv-donate-agree" type="checkbox" class="mt-0.5 h-4 w-4 rounded border-indigo-400 accent-indigo-500" />
+      <span class="text-[var(--vv-text)]">{donateCopy.disclaimer}</span>
+    </label>
+
+    <div id="vv-donate-grid" class="mt-6 hidden grid-cols-1 gap-5 sm:grid-cols-3">
+      <figure class="overflow-hidden rounded-2xl border border-[var(--vv-border)] bg-white p-3 text-center">
+        <img src={`${normalizedBase}donate/wechat.png`} alt={donateCopy.wechat} loading="lazy" class="mx-auto max-h-80 w-auto rounded-xl object-contain" />
+        <figcaption class="mt-2.5 text-xs font-bold text-slate-800">{donateCopy.wechat}</figcaption>
+      </figure>
+      <figure class="overflow-hidden rounded-2xl border border-[var(--vv-border)] bg-white p-3 text-center">
+        <img src={`${normalizedBase}donate/alipay.jpg`} alt={donateCopy.alipay} loading="lazy" class="mx-auto max-h-80 w-auto rounded-xl object-contain" />
+        <figcaption class="mt-2.5 text-xs font-bold text-slate-800">{donateCopy.alipay}</figcaption>
+      </figure>
+      <figure class="overflow-hidden rounded-2xl border border-[var(--vv-border)] bg-white p-3 text-center">
+        <img src={`${normalizedBase}donate/alipay-redpacket.jpg`} alt={donateCopy.redpacket} loading="lazy" class="mx-auto max-h-80 w-auto rounded-xl object-contain" />
+        <figcaption class="mt-2.5 text-xs font-bold text-slate-800">{donateCopy.redpacket}</figcaption>
+      </figure>
+    </div>
+  </div>
+
+  <!-- Changelog -->
+  <div id="changelog" class="mt-10 scroll-mt-24">
+    <h2 class="text-xl font-bold">{t.about.changelogTitle}</h2>
+    <p class="mt-1.5 text-sm text-[var(--vv-text-muted)]">{t.about.changelogSubtitle}</p>
+
+    <div class="mt-5 space-y-4">
+      {releases.map((rel) => {
+        const bullets = extractReleaseBullets(rel.body);
+        return (
+          <article class="vv-glass rounded-2xl p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <span class="vv-code rounded-lg bg-indigo-500/20 px-2.5 py-1 text-sm font-bold text-[var(--vv-accent-cyan)]">
+                  {rel.tagName}
+                </span>
+                <span class="text-sm font-bold">{rel.title}</span>
+              </div>
+              <span class="text-xs text-[var(--vv-text-subtle)]">{formatDate(rel.publishedAt, locale)}</span>
+            </div>
+            {bullets.length > 0 && (
+              <ul class="mt-4 space-y-2 text-sm leading-relaxed text-[var(--vv-text-muted)]">
+                {bullets.map((b) => (
+                  <li class="flex gap-2.5">
+                    <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-purple-400"></span>
+                    <span>{b}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </article>
+        );
+      })}
+    </div>
+  </div>
+</section>
+
+<script is:inline>
+  (function () {
+    var cb = document.getElementById('vv-donate-agree');
+    var grid = document.getElementById('vv-donate-grid');
+    if (cb && grid) {
+      cb.addEventListener('change', function () {
+        if (cb.checked) {
+          grid.classList.remove('hidden');
+          grid.classList.add('grid');
+        } else {
+          grid.classList.add('hidden');
+          grid.classList.remove('grid');
+        }
+      });
+    }
+  })();
+</script>

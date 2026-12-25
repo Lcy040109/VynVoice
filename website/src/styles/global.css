@@ -1,0 +1,103 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --vv-bg: #f4f6fd;
+  --vv-bg-elevated: rgba(255, 255, 255, 0.78);
+  --vv-bg-card: rgba(255, 255, 255, 0.84);
+  --vv-border: rgba(79, 70, 229, 0.14);
+  --vv-border-strong: rgba(79, 70, 229, 0.28);
+  --vv-text: #0f132e;
+  --vv-text-muted: #4b5478;
+  --vv-text-subtle: #6b7499;
+  --vv-accent-cyan: #00b8e6;
+  --vv-accent-blue: #2563eb;
+  --vv-accent-purple: #7c3aed;
+  --vv-glow-1: rgba(0, 184, 230, 0.14);
+  --vv-glow-2: rgba(124, 58, 237, 0.14);
+}
+
+.dark {
+  --vv-bg: #05012b;
+  --vv-bg-elevated: rgba(11, 10, 52, 0.72);
+  --vv-bg-card: rgba(15, 16, 62, 0.64);
+  --vv-border: rgba(129, 140, 248, 0.18);
+  --vv-border-strong: rgba(56, 189, 248, 0.36);
+  --vv-text: #f3f6ff;
+  --vv-text-muted: #b4bee0;
+  --vv-text-subtle: #838eb8;
+  --vv-accent-cyan: #00e5ff;
+  --vv-accent-blue: #3b82f6;
+  --vv-accent-purple: #a855f7;
+  --vv-glow-1: rgba(0, 229, 255, 0.16);
+  --vv-glow-2: rgba(168, 85, 247, 0.22);
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--vv-bg);
+  color: var(--vv-text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans TC", Roboto, Helvetica, Arial, sans-serif;
+}
+
+body {
+  min-height: 100vh;
+  background-color: var(--vv-bg);
+  background-image:
+    radial-gradient(60rem 36rem at 12% -6%, var(--vv-glow-1), transparent 62%),
+    radial-gradient(56rem 34rem at 88% 4%, var(--vv-glow-2), transparent 60%);
+  background-attachment: fixed;
+  color: var(--vv-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+.vv-glass {
+  background: var(--vv-bg-card);
+  border: 1px solid var(--vv-border);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.vv-nav-glass {
+  background: var(--vv-bg-elevated);
+  border-bottom: 1px solid var(--vv-border);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.vv-gradient-text {
+  background: linear-gradient(110deg, var(--vv-accent-cyan) 0%, var(--vv-accent-blue) 48%, var(--vv-accent-purple) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.vv-btn-primary {
+  background: linear-gradient(115deg, #00c8ff 0%, #3b82f6 52%, #9333ea 100%);
+  color: #ffffff;
+  box-shadow: 0 10px 30px -8px rgba(79, 70, 229, 0.55);
+  transition: transform 180ms ease, box-shadow 180ms ease, filter 180ms ease;
+}
+
+.vv-btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 34px -6px rgba(99, 102, 241, 0.7);
+  filter: brightness(1.06);
+}
+
+.vv-btn-secondary {
+  background: var(--vv-bg-card);
+  border: 1px solid var(--vv-border-strong);
+  color: var(--vv-text);
+  transition: transform 180ms ease, border-color 180ms ease, background-color 180ms ease;
+}
+
+.vv-btn-secondary:hover {
+  transform: translateY(-1px);
+  border-color: var(--vv-accent-cyan);
+}
+
+.vv-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+}

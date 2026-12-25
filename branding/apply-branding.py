@@ -297,14 +297,33 @@ def patch_java_sources(cfg: dict) -> None:
     apk_prefix = cfg["apk_prefix"]
 
     pkg_root = ROOT / "src" / Path(*new_pkg.split("."))
-    # 1. 移除上游作者个人捐赠收款码与 DonateSheet
-    for donate_file in [
+    # 1. 使用 VynVoice 自定义三合一捐赠收款/红包码替换上游收款码
+    for old_qr in [
         ROOT / "res" / "drawable-nodpi" / "donate_qr_combined.webp.nomedia",
         ROOT / "res" / "drawable-nodpi" / "donate_qr_combined.webp",
-        pkg_root / "ui" / "DonateSheet.java",
     ]:
-        if donate_file.exists():
-            donate_file.unlink()
+        if old_qr.exists():
+            old_qr.unlink()
+
+    donate_dir = BRANDING_DIR / "donate"
+    if (donate_dir / "wechat.png").is_file() and (donate_dir / "alipay.jpg").is_file() and (donate_dir / "alipay-redpacket.jpg").is_file():
+        pad, gap, cw, ch = 24, 20, 446, 646
+        W, H = pad * 2 + cw * 2 + gap, pad * 2 + ch * 2 + gap
+        board = Image.new("RGBA", (W, H), (245, 247, 252, 255))
+
+        def place_card(img_path: Path, x: int, y: int) -> None:
+            im = Image.open(img_path).convert("RGBA")
+            ratio = min(cw / im.width, ch / im.height)
+            dw, dh = max(1, int(round(im.width * ratio))), max(1, int(round(im.height * ratio)))
+            resized = im.resize((dw, dh), Image.Resampling.LANCZOS)
+            board.alpha_composite(resized, (x + (cw - dw) // 2, y + (ch - dh) // 2))
+
+        place_card(donate_dir / "wechat.png", pad, pad)
+        place_card(donate_dir / "alipay.jpg", pad + cw + gap, pad)
+        place_card(donate_dir / "alipay-redpacket.jpg", (W - cw) // 2, pad + ch + gap)
+        out_qr = ROOT / "res" / "drawable-nodpi" / "donate_qr_combined.png.nomedia"
+        out_qr.parent.mkdir(parents=True, exist_ok=True)
+        board.save(out_qr, "PNG")
 
     # 2. 重命名残留的 GVoice 类文件为 VynVoice 类名
     rename_classes = [
@@ -417,23 +436,22 @@ def patch_java_sources(cfg: dict) -> None:
     if old_footer in ma:
         ma = ma.replace(old_footer, new_footer, 1)
 
-    # 移除 MainActivity 中对 DonateSheet 的引用与捐赠卡片入口
-    ma = re.sub(r'import\s+com\.vynvoice\.app\.ui\.DonateSheet;\n', '', ma)
-    ma = re.sub(r'\s*buildDonateCard\(settingsRoot\);\n', '\n', ma)
-    ma = re.sub(
-        r'\n    @Override\n    public void onRequestPermissionsResult\(int requestCode, String\[\] permissions, int\[\] grantResults\) \{\n        super\.onRequestPermissionsResult\(requestCode, permissions, grantResults\);\n        if \(requestCode == DonateSheet\.REQ_WRITE_STORAGE\) \{[\s\S]*?\n    \}\n',
-        '\n',
-        ma,
-        count=1,
-    )
-    ma = re.sub(
-        r'\n    /\*\*\n     \* 设置页底部单行入口：捐赠支持[\s\S]*?\n    private void buildDonateCard\(LinearLayout parent\) \{[\s\S]*?\n    \}\n',
-        '\n',
-        ma,
-        count=1,
-    )
-
+    # 更新 DonateSheet 与 MainActivity 捐赠文案适配三码合一（微信 / 支付宝 / 支付宝领红包）
+    ma = ma.replace("通过免责声明后可查看付款码", "通过免责声明后可查看微信 / 支付宝 / 红包码")
     write_text(main_act, ma)
+
+    donate_sheet = pkg_root / "ui" / "DonateSheet.java"
+    if donate_sheet.is_file():
+        ds = read_text(donate_sheet)
+        ds = ds.replace(
+            "勾选上方免责声明后将显示微信 / 支付宝付款码",
+            "勾选上方免责声明后将显示微信 / 支付宝收款码与领红包码",
+        )
+        ds = ds.replace(
+            "左：微信支付  ·  右：支付宝\\n可使用另一台设备扫码，或保存到相册后在微信 / 支付宝扫一扫中选取",
+            "左上：微信支付  ·  右上：支付宝  ·  下方：支付宝扫码领红包\\n可使用另一台设备扫码，或保存到相册后在微信 / 支付宝扫一扫中选取",
+        )
+        write_text(donate_sheet, ds)
 
 
 def patch_build_script(cfg: dict) -> None:

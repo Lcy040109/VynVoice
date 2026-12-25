@@ -1,0 +1,261 @@
+---
+import { DICT, localizePath, type Locale } from '../i18n/translations';
+import {
+  formatBytes,
+  formatDate,
+  GITHUB_API_RELEASES,
+  GITHUB_REPO_URL,
+  type ReleaseInfo,
+} from '../lib/releases';
+import { getRealScreenshots } from '../lib/screenshots';
+
+interface Props {
+  locale: Locale;
+  latest: ReleaseInfo;
+}
+
+const { locale, latest } = Astro.props;
+const t = DICT[locale];
+const base = import.meta.env.BASE_URL;
+const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+const screenshots = getRealScreenshots(base);
+
+const apkUrl = latest.apkAsset?.downloadUrl || latest.htmlUrl;
+const apkSize = latest.apkAsset ? formatBytes(latest.apkAsset.size) : '';
+const publishedDate = formatDate(latest.publishedAt, locale);
+---
+
+<!-- Hero Section -->
+<section class="relative overflow-hidden pt-14 pb-16 sm:pt-20 sm:pb-24">
+  <div class="mx-auto max-w-6xl px-4 sm:px-6">
+    <div class="mx-auto max-w-3xl text-center">
+      <!-- Official Logo -->
+      <div class="mx-auto mb-7 inline-flex items-center justify-center rounded-3xl p-1.5 shadow-2xl shadow-indigo-950/60 ring-1 ring-indigo-400/30 bg-[#05012B]">
+        <img
+          src={`${normalizedBase}vynvoice-logo.png`}
+          alt={t.siteName}
+          width="112"
+          height="112"
+          class="h-24 w-24 rounded-2xl sm:h-28 sm:w-28"
+        />
+      </div>
+
+      <!-- Version Pill -->
+      <div class="mb-5 flex justify-center">
+        <a
+          href={localizePath(base, locale, 'downloads/')}
+          class="vv-glass inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-semibold text-[var(--vv-text)] transition-colors hover:border-[var(--vv-accent-cyan)]"
+        >
+          <span class="h-2 w-2 rounded-full bg-cyan-400 shadow-[0_0_10px_#22d3ee]"></span>
+          <span>{t.hero.badgePrefix}</span>
+          <span class="vv-code text-[var(--vv-accent-cyan)]" data-vv-latest-tag>{latest.tagName}</span>
+          {apkSize && <span class="text-[var(--vv-text-subtle)]" data-vv-latest-size>· {apkSize}</span>}
+        </a>
+      </div>
+
+      <h1 class="text-4xl font-extrabold tracking-tight sm:text-5xl lg:text-6xl">
+        <span class="vv-gradient-text">{t.hero.title}</span>
+      </h1>
+
+      <p class="mt-4 text-xl font-bold tracking-wide text-[var(--vv-text)] sm:text-2xl">
+        {t.slogan}
+      </p>
+
+      <p class="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-[var(--vv-text-muted)] sm:text-base">
+        {t.hero.subtitle}
+      </p>
+
+      <!-- CTA Buttons -->
+      <div class="mt-8 flex flex-wrap items-center justify-center gap-3.5">
+        <a
+          href={apkUrl}
+          data-vv-latest-apk
+          class="vv-btn-primary inline-flex items-center gap-2.5 rounded-2xl px-7 py-3.5 text-sm font-bold sm:text-base"
+        >
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 19h16" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span>{t.hero.downloadApk}</span>
+          <span class="vv-code rounded-md bg-white/15 px-2 py-0.5 text-xs" data-vv-latest-tag>{latest.tagName}</span>
+        </a>
+
+        <a
+          href={GITHUB_REPO_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="vv-btn-secondary inline-flex items-center gap-2 rounded-2xl px-6 py-3.5 text-sm font-semibold sm:text-base"
+        >
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
+          </svg>
+          <span>{t.hero.viewGithub}</span>
+        </a>
+      </div>
+
+      <p class="mt-4 text-xs text-[var(--vv-text-subtle)]">
+        <a href={localizePath(base, locale, 'downloads/')} class="underline decoration-indigo-400/50 underline-offset-4 hover:text-[var(--vv-accent-cyan)]">
+          {t.hero.allReleases}
+        </a>
+        <span> · {publishedDate}</span>
+      </p>
+    </div>
+
+    <!-- Quick Spec Strip -->
+    <div class="mx-auto mt-12 grid max-w-4xl grid-cols-2 gap-3 sm:grid-cols-4">
+      <div class="vv-glass rounded-2xl p-4 text-center">
+        <div class="text-xs text-[var(--vv-text-subtle)]">{t.hero.statAndroid}</div>
+        <div class="mt-1 text-sm font-bold">{t.hero.statAndroidVal}</div>
+      </div>
+      <div class="vv-glass rounded-2xl p-4 text-center">
+        <div class="text-xs text-[var(--vv-text-subtle)]">{t.hero.statPkg}</div>
+        <div class="vv-code mt-1 text-sm font-bold text-[var(--vv-accent-cyan)]">com.vynvoice.app</div>
+      </div>
+      <div class="vv-glass rounded-2xl p-4 text-center">
+        <div class="text-xs text-[var(--vv-text-subtle)]">{t.hero.statLicense}</div>
+        <div class="mt-1 text-sm font-bold">Apache-2.0</div>
+      </div>
+      <div class="vv-glass rounded-2xl p-4 text-center">
+        <div class="text-xs text-[var(--vv-text-subtle)]">{t.hero.statMode}</div>
+        <div class="mt-1 text-sm font-bold">{t.hero.statModeVal}</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Core Features -->
+<section class="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+  <div class="mx-auto max-w-2xl text-center">
+    <span class="text-xs font-bold tracking-widest text-[var(--vv-accent-cyan)] uppercase">{t.features.eyebrow}</span>
+    <h2 class="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{t.features.heading}</h2>
+    <p class="mt-3 text-sm text-[var(--vv-text-muted)] sm:text-base">{t.features.subheading}</p>
+  </div>
+
+  <div class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+    {t.features.items.map((feat) => (
+      <article class="vv-glass group rounded-2xl p-6 transition-all hover:border-[var(--vv-border-strong)]">
+        <span class="inline-block rounded-full bg-gradient-to-r from-cyan-500/15 to-purple-500/20 px-3 py-1 text-xs font-semibold text-[var(--vv-accent-cyan)]">
+          {feat.tag}
+        </span>
+        <h3 class="mt-4 text-lg font-bold leading-snug">{feat.title}</h3>
+        <p class="mt-2.5 text-sm leading-relaxed text-[var(--vv-text-muted)]">{feat.desc}</p>
+      </article>
+    ))}
+  </div>
+</section>
+
+<!-- Multi-AI Ecosystem -->
+<section class="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+  <div class="vv-glass rounded-3xl p-6 sm:p-10">
+    <div class="max-w-2xl">
+      <span class="text-xs font-bold tracking-widest text-[var(--vv-accent-cyan)] uppercase">{t.aiEcosystem.eyebrow}</span>
+      <h2 class="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{t.aiEcosystem.heading}</h2>
+      <p class="mt-2.5 text-sm text-[var(--vv-text-muted)]">{t.aiEcosystem.subheading}</p>
+    </div>
+
+    <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {t.aiEcosystem.targets.map((item) => (
+        <div class="rounded-2xl border border-[var(--vv-border)] bg-indigo-500/5 p-4">
+          <div class="text-sm font-bold text-[var(--vv-text)]">{item.name}</div>
+          <div class="mt-1 text-xs text-[var(--vv-text-muted)]">{item.desc}</div>
+        </div>
+      ))}
+    </div>
+  </div>
+</section>
+
+<!-- Real Screenshots Section (never fabricated) -->
+<section class="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+  <div class="mx-auto max-w-2xl text-center">
+    <span class="text-xs font-bold tracking-widest text-[var(--vv-accent-cyan)] uppercase">{t.screenshots.eyebrow}</span>
+    <h2 class="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{t.screenshots.heading}</h2>
+    <p class="mt-2.5 text-sm text-[var(--vv-text-muted)]">{t.screenshots.subheading}</p>
+  </div>
+
+  {screenshots.length > 0 ? (
+    <div class="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      {screenshots.map((shot) => (
+        <figure class="vv-glass overflow-hidden rounded-2xl p-3">
+          <img
+            src={shot.src}
+            alt={shot.label}
+            loading="lazy"
+            class="w-full rounded-xl border border-[var(--vv-border)] object-cover"
+          />
+          <figcaption class="mt-3 text-center text-xs font-medium text-[var(--vv-text-muted)]">{shot.label}</figcaption>
+        </figure>
+      ))}
+    </div>
+  ) : (
+    <div class="vv-glass mx-auto mt-8 max-w-3xl rounded-2xl p-6 text-center sm:p-8">
+      <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-500/15 text-[var(--vv-accent-cyan)]">
+        <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <rect x="7" y="2" width="10" height="20" rx="2.5" />
+          <path d="M11 18h2" stroke-linecap="round" />
+        </svg>
+      </div>
+      <h3 class="mt-4 text-base font-bold">{t.screenshots.emptyTitle}</h3>
+      <p class="mt-2 text-sm leading-relaxed text-[var(--vv-text-muted)]">{t.screenshots.emptyDesc}</p>
+      <p class="vv-code mt-3 text-xs text-[var(--vv-text-subtle)]">{t.screenshots.emptyHint}</p>
+    </div>
+  )}
+</section>
+
+<!-- Channel Comparison Matrix -->
+<section class="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+  <div class="mx-auto max-w-2xl text-center">
+    <span class="text-xs font-bold tracking-widest text-[var(--vv-accent-cyan)] uppercase">{t.matrix.eyebrow}</span>
+    <h2 class="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{t.matrix.heading}</h2>
+  </div>
+
+  <div class="vv-glass mt-8 overflow-x-auto rounded-2xl">
+    <table class="w-full min-w-[640px] border-collapse text-left text-sm">
+      <thead>
+        <tr class="border-b border-[var(--vv-border)] bg-indigo-500/10 text-xs font-bold uppercase">
+          {t.matrix.cols.map((col) => (
+            <th class="px-5 py-4 text-[var(--vv-text)]">{col}</th>
+          ))}
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-[var(--vv-border)]">
+        {t.matrix.rows.map((row) => (
+          <tr class="hover:bg-indigo-500/5">
+            <td class="px-5 py-3.5 font-medium text-[var(--vv-text)]">{row[0]}</td>
+            <td class="px-5 py-3.5 text-[var(--vv-text-muted)]">{row[1]}</td>
+            <td class="px-5 py-3.5 text-[var(--vv-accent-cyan)] font-medium">{row[2]}</td>
+            <td class="px-5 py-3.5 text-purple-400 font-medium">{row[3]}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- Progressive client-side latest release refresh -->
+<script is:inline define:vars={{ apiUrl: GITHUB_API_RELEASES }}>
+  (async function () {
+    try {
+      var res = await fetch(apiUrl, { headers: { Accept: 'application/vnd.github+json' } });
+      if (!res.ok) return;
+      var list = await res.json();
+      var latest = Array.isArray(list) ? list.find(function (r) { return !r.draft && !r.prerelease; }) || list[0] : null;
+      if (!latest || !latest.tag_name) return;
+      var apk = Array.isArray(latest.assets)
+        ? latest.assets.find(function (a) { return a.name && a.name.toLowerCase().endsWith('.apk'); })
+        : null;
+      document.querySelectorAll('[data-vv-latest-tag]').forEach(function (el) {
+        el.textContent = latest.tag_name;
+      });
+      if (apk && apk.browser_download_url) {
+        document.querySelectorAll('[data-vv-latest-apk]').forEach(function (el) {
+          el.setAttribute('href', apk.browser_download_url);
+        });
+        if (apk.size) {
+          var sizeTxt = apk.size < 1048576 ? (apk.size / 1024).toFixed(1) + ' KB' : (apk.size / 1048576).toFixed(2) + ' MB';
+          document.querySelectorAll('[data-vv-latest-size]').forEach(function (el) {
+            el.textContent = '· ' + sizeTxt;
+          });
+        }
+      }
+    } catch (e) {}
+  })();
+</script>

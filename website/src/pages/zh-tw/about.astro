@@ -1,0 +1,11 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import AboutView from '../../components/AboutView.astro';
+import { getReleases } from '../../lib/releases';
+import { DICT } from '../../i18n/translations';
+
+const releases = await getReleases();
+---
+<BaseLayout locale="zh-TW" pageKey="about" title={DICT['zh-TW'].nav.about}>
+  <AboutView locale="zh-TW" releases={releases} />
+</BaseLayout>

@@ -1,0 +1,11 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import DownloadsView from '../../components/DownloadsView.astro';
+import { getReleases } from '../../lib/releases';
+import { DICT } from '../../i18n/translations';
+
+const releases = await getReleases();
+---
+<BaseLayout locale="en" pageKey="downloads" title={DICT.en.nav.downloads}>
+  <DownloadsView locale="en" releases={releases} />
+</BaseLayout>

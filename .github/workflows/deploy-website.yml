@@ -1,0 +1,82 @@
+name: Deploy VynVoice Official Website
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'website/**'
+      - 'docs/vynvoice-logo.png'
+      - 'branding/sync-state.json'
+      - '.github/workflows/deploy-website.yml'
+  release:
+    types:
+      - published
+      - edited
+      - released
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-vynvoice
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: website/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Sync official logo & favicon
+        run: |
+          cp ../docs/vynvoice-logo.png public/vynvoice-logo.png
+          if [ -f ../res/mipmap-xxxhdpi/ic_launcher.png ]; then
+            cp ../res/mipmap-xxxhdpi/ic_launcher.png public/favicon.png
+          fi
+
+      - name: Build Astro static site (fetching live GitHub Releases)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # 未来绑定自定义域名时，只需在仓库 Variables 中配置 SITE_URL 与 BASE_PATH=/，并放入 website/public/CNAME
+          SITE_URL: ${{ vars.SITE_URL || 'https://lcy040109.github.io' }}
+          BASE_PATH: ${{ vars.BASE_PATH || '/VynVoice' }}
+        run: |
+          npm run check
+          npm run build
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: website/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
