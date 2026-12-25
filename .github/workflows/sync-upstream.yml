@@ -190,20 +190,20 @@ jobs:
           APK_PATH="${{ steps.build.outputs.apk_path }}"
 
           python3 - "$UPSTREAM_TAG" "$UPSTREAM_SHA" "$VER_NAME" "$VER_CODE" <<'PY'
-import datetime, json, pathlib, sys
-tag, sha, ver_name, ver_code = sys.argv[1:5]
-state = {
-    "upstream_repo": "ken-0819/GVoice-Air",
-    "upstream_tag": tag,
-    "upstream_commit": sha,
-    "version_name": ver_name,
-    "version_code": int(ver_code),
-    "synced_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-}
-pathlib.Path("branding/sync-state.json").write_text(
-    json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-)
-PY
+          import datetime, json, pathlib, sys
+          tag, sha, ver_name, ver_code = sys.argv[1:5]
+          state = {
+              "upstream_repo": "ken-0819/GVoice-Air",
+              "upstream_tag": tag,
+              "upstream_commit": sha,
+              "version_name": ver_name,
+              "version_code": int(ver_code),
+              "synced_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+          }
+          pathlib.Path("branding/sync-state.json").write_text(
+              json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+          )
+          PY
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -231,33 +231,33 @@ PY
           fi
 
           cat > /tmp/release-notes.md <<EOF
-## VynVoice（灵语） ${UPSTREAM_TAG}
+          ## VynVoice（灵语） ${UPSTREAM_TAG}
 
-> 本版本由自动同步工作流基于上游开源项目 [ken-0819/GVoice-Air](https://github.com/ken-0819/GVoice-Air/releases/tag/${UPSTREAM_TAG})（Apache-2.0）同步构建，版本号与全部功能逻辑均与上游保持完全一致。
+          > 本版本由自动同步工作流基于上游开源项目 [ken-0819/GVoice-Air](https://github.com/ken-0819/GVoice-Air/releases/tag/${UPSTREAM_TAG})（Apache-2.0）同步构建，版本号与全部功能逻辑均与上游保持完全一致。
 
-### VynVoice 品牌化调整说明
-- **应用名称**：统一为 **VynVoice（灵语）**
-- **独立包名**：\`com.vynvoice.app\`（完整迁移组件、快捷方式、无障碍服务与 Shizuku Provider 授权）
-- **品牌图标与视觉资源**：使用 VynVoice 正式 Logo 自动生成全分辨率桌面图标、自适应图标、圆形图标、Android 12+ 启动页 Logo 及应用内品牌图标
-- **发布与更新渠道**：内置检查更新与问题反馈迁移至 \`github.com/Lcy040109/VynVoice\`
-- **签名证书**：采用 VynVoice 独立发布签名证书（v1+v2+v3 全校验）
-- **开源合规**：完整保留 Apache-2.0 许可证、上游版权声明及第三方开源组件许可（见 \`LICENSE\` 与 \`NOTICE\`）
+          ### VynVoice 品牌化调整说明
+          - **应用名称**：统一为 **VynVoice（灵语）**
+          - **独立包名**：\`com.vynvoice.app\`（完整迁移组件、快捷方式、无障碍服务与 Shizuku Provider 授权）
+          - **品牌图标与视觉资源**：使用 VynVoice 正式 Logo 自动生成全分辨率桌面图标、自适应图标、圆形图标、Android 12+ 启动页 Logo 及应用内品牌图标
+          - **发布与更新渠道**：内置检查更新与问题反馈迁移至 \`github.com/Lcy040109/VynVoice\`
+          - **签名证书**：采用 VynVoice 独立发布签名证书（v1+v2+v3 全校验）
+          - **开源合规**：完整保留 Apache-2.0 许可证、上游版权声明及第三方开源组件许可（见 \`LICENSE\` 与 \`NOTICE\`）
 
----
+          ---
 
-### 上游更新日志（ken-0819/GVoice-Air ${UPSTREAM_TAG}）
+          ### 上游更新日志（ken-0819/GVoice-Air ${UPSTREAM_TAG}）
 
-${UPSTREAM_NOTES}
+          ${UPSTREAM_NOTES}
 
----
+          ---
 
-### 安装包校验信息
-- **文件名**：\`VynVoice-${VER_NAME}.apk\`
-- **包名**：\`com.vynvoice.app\`
-- **版本**：\`v${VER_NAME}\` (versionCode \`${VER_CODE}\`)
-- **SHA-256**：\`${{ steps.build.outputs.sha256 }}\`
-- **MD5**：\`${{ steps.build.outputs.md5 }}\`
-EOF
+          ### 安装包校验信息
+          - **文件名**：\`VynVoice-${VER_NAME}.apk\`
+          - **包名**：\`com.vynvoice.app\`
+          - **版本**：\`v${VER_NAME}\` (versionCode \`${VER_CODE}\`)
+          - **SHA-256**：\`${{ steps.build.outputs.sha256 }}\`
+          - **MD5**：\`${{ steps.build.outputs.md5 }}\`
+          EOF
 
           gh release create "${UPSTREAM_TAG}" \
             "${APK_PATH}" \
@@ -280,10 +280,10 @@ EOF
           EXISTING="$(gh issue list --repo "${{ github.repository }}" --state open --search "\"${TITLE}\" in:title" --json number --jq '.[0].number // ""' || true)"
           BODY="自动同步工作流 **Auto Sync Upstream & Release** 在同步上游版本 \`${UPSTREAM_TAG}\` 时发生冲突或构建校验失败，已自动停止发布，未影响现有版本。
 
-- **上游版本**：\`ken-0819/GVoice-Air\` \`${UPSTREAM_TAG}\`
-- **运行日志**：${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+          - **上游版本**：\`ken-0819/GVoice-Air\` \`${UPSTREAM_TAG}\`
+          - **运行日志**：${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
 
-请维护者查看日志排查冲突或编译错误，修复后可在 Actions 页面手动触发同步。"
+          请维护者查看日志排查冲突或编译错误，修复后可在 Actions 页面手动触发同步。"
           if [ -n "$EXISTING" ]; then
             gh issue comment "$EXISTING" --repo "${{ github.repository }}" --body "$BODY"
           else

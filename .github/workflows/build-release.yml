@@ -177,33 +177,33 @@ jobs:
           fi
 
           cat > /tmp/release-notes.md <<EOF
-## VynVoice（灵语） ${TAG}
+          ## VynVoice（灵语） ${TAG}
 
-> 本版本基于上游开源项目 [ken-0819/GVoice-Air](https://github.com/ken-0819/GVoice-Air/releases/tag/${TAG})（Apache-2.0）自动同步构建，版本号与全部功能逻辑均与上游保持完全一致。
+          > 本版本基于上游开源项目 [ken-0819/GVoice-Air](https://github.com/ken-0819/GVoice-Air/releases/tag/${TAG})（Apache-2.0）自动同步构建，版本号与全部功能逻辑均与上游保持完全一致。
 
-### VynVoice 品牌化调整说明
-- **应用名称**：统一为 **VynVoice（灵语）**
-- **独立包名**：\`com.vynvoice.app\`（完整迁移组件、快捷方式、无障碍服务与 Shizuku Provider 授权）
-- **品牌图标与视觉资源**：使用 VynVoice 正式 Logo 自动生成全分辨率桌面图标、自适应图标、圆形图标、Android 12+ 启动页 Logo 及应用内品牌图标
-- **发布与更新渠道**：内置检查更新与问题反馈迁移至 \`github.com/Lcy040109/VynVoice\`
-- **签名证书**：采用 VynVoice 独立发布签名证书（v1+v2+v3 全校验）
-- **开源合规**：完整保留 Apache-2.0 许可证、上游版权声明及第三方开源组件许可（见 \`LICENSE\` 与 \`NOTICE\`）
+          ### VynVoice 品牌化调整说明
+          - **应用名称**：统一为 **VynVoice（灵语）**
+          - **独立包名**：\`com.vynvoice.app\`（完整迁移组件、快捷方式、无障碍服务与 Shizuku Provider 授权）
+          - **品牌图标与视觉资源**：使用 VynVoice 正式 Logo 自动生成全分辨率桌面图标、自适应图标、圆形图标、Android 12+ 启动页 Logo 及应用内品牌图标
+          - **发布与更新渠道**：内置检查更新与问题反馈迁移至 \`github.com/Lcy040109/VynVoice\`
+          - **签名证书**：采用 VynVoice 独立发布签名证书（v1+v2+v3 全校验）
+          - **开源合规**：完整保留 Apache-2.0 许可证、上游版权声明及第三方开源组件许可（见 \`LICENSE\` 与 \`NOTICE\`）
 
----
+          ---
 
-### 上游更新日志（ken-0819/GVoice-Air ${TAG}）
+          ### 上游更新日志（ken-0819/GVoice-Air ${TAG}）
 
-${UPSTREAM_NOTES}
+          ${UPSTREAM_NOTES}
 
----
+          ---
 
-### 安装包校验信息
-- **文件名**：\`VynVoice-${VER_NAME}.apk\`
-- **包名**：\`com.vynvoice.app\`
-- **版本**：\`v${VER_NAME}\` (versionCode \`${{ steps.build.outputs.ver_code }}\`)
-- **SHA-256**：\`${{ steps.build.outputs.sha256 }}\`
-- **MD5**：\`${{ steps.build.outputs.md5 }}\`
-EOF
+          ### 安装包校验信息
+          - **文件名**：\`VynVoice-${VER_NAME}.apk\`
+          - **包名**：\`com.vynvoice.app\`
+          - **版本**：\`v${VER_NAME}\` (versionCode \`${{ steps.build.outputs.ver_code }}\`)
+          - **SHA-256**：\`${{ steps.build.outputs.sha256 }}\`
+          - **MD5**：\`${{ steps.build.outputs.md5 }}\`
+          EOF
 
           gh release create "$TAG" \
             "${{ steps.build.outputs.apk_path }}" \
@@ -225,11 +225,11 @@ EOF
           EXISTING="$(gh issue list --repo "${{ github.repository }}" --state open --search "\"${TITLE}\" in:title" --json number --jq '.[0].number // ""' || true)"
           BODY="工作流 **Build, Sign & Release VynVoice APK** 执行失败，已自动停止发布。
 
-- **分支 / Tag**：\`${GITHUB_REF_NAME}\`
-- **提交**：\`${GITHUB_SHA}\`
-- **运行日志**：${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+          - **分支 / Tag**：\`${GITHUB_REF_NAME}\`
+          - **提交**：\`${GITHUB_SHA}\`
+          - **运行日志**：${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
 
-请维护者检查日志并修复后重新触发构建。"
+          请维护者检查日志并修复后重新触发构建。"
           if [ -n "$EXISTING" ]; then
             gh issue comment "$EXISTING" --repo "${{ github.repository }}" --body "$BODY"
           else
