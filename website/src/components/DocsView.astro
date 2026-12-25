@@ -7,6 +7,32 @@ interface Props {
 
 const { locale } = Astro.props;
 const t = DICT[locale];
+
+const docsExtra = {
+  'zh-CN': {
+    searchPlaceholder: '搜索文档关键词（如：受限设置、Shizuku、Root、ChatGPT、音量键…）',
+    noMatch: '未找到匹配的文档条目，请尝试更换关键词。',
+    adbTitle: '电脑 ADB 手动授予无障碍自动守护权限（免 Shizuku 可选方案）',
+    copyBtn: '复制命令',
+    copiedBtn: '已复制 ✓',
+  },
+  'zh-TW': {
+    searchPlaceholder: '搜尋文件關鍵字（如：受限設定、Shizuku、Root、ChatGPT、音量鍵…）',
+    noMatch: '找不到符合的文件項目，請嘗試其他關鍵字。',
+    adbTitle: '電腦 ADB 手動授予無障礙自動守護權限（免 Shizuku 可選）',
+    copyBtn: '複製指令',
+    copiedBtn: '已複製 ✓',
+  },
+  en: {
+    searchPlaceholder: 'Filter documentation (e.g. Restricted, Shizuku, Root, ChatGPT, Volume…)',
+    noMatch: 'No matching documentation sections found.',
+    adbTitle: 'Optional PC ADB Grant for Accessibility Auto-Guardian (No Shizuku)',
+    copyBtn: 'Copy',
+    copiedBtn: 'Copied ✓',
+  },
+}[locale];
+
+const adbCmd = 'adb shell pm grant com.vynvoice.app android.permission.WRITE_SECURE_SETTINGS';
 ---
 
 <section class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
@@ -17,6 +43,27 @@ const t = DICT[locale];
     <p class="mt-3 text-sm leading-relaxed text-[var(--vv-text-muted)] sm:text-base">
       {t.docs.subtitle}
     </p>
+
+    <!-- Live Search Input -->
+    <div class="relative mt-6">
+      <svg
+        class="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-[var(--vv-text-subtle)]"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        aria-hidden="true"
+      >
+        <circle cx="11" cy="11" r="8" />
+        <path d="M21 21l-4.35-4.35" stroke-linecap="round" />
+      </svg>
+      <input
+        id="vv-docs-search"
+        type="search"
+        placeholder={docsExtra.searchPlaceholder}
+        class="vv-glass w-full rounded-2xl py-3 pr-4 pl-11 text-sm text-[var(--vv-text)] placeholder:text-[var(--vv-text-subtle)] focus:border-[var(--vv-accent-cyan)] focus:outline-none"
+      />
+    </div>
   </div>
 
   <div class="mt-10 grid gap-8 lg:grid-cols-[240px_1fr]">
@@ -30,6 +77,7 @@ const t = DICT[locale];
           {t.docs.sections.map((sec) => (
             <a
               href={`#${sec.id}`}
+              data-vv-toc={sec.id}
               class="rounded-lg px-3 py-2 text-sm text-[var(--vv-text-muted)] transition-colors hover:bg-indigo-500/10 hover:text-[var(--vv-accent-cyan)]"
             >
               {sec.title}
@@ -41,27 +89,79 @@ const t = DICT[locale];
 
     <!-- Documentation Sections -->
     <div class="space-y-6">
+      <div id="vv-docs-empty" class="vv-glass hidden rounded-2xl p-8 text-center text-sm text-[var(--vv-text-muted)]">
+        {docsExtra.noMatch}
+      </div>
+
       {t.docs.sections.map((sec) => (
-        <article id={sec.id} class="vv-glass scroll-mt-24 rounded-3xl p-6 sm:p-8">
+        <article
+          id={sec.id}
+          data-vv-doc-section={sec.id}
+          class="vv-glass scroll-mt-24 rounded-3xl p-6 sm:p-8"
+        >
           <span class="inline-block rounded-full bg-indigo-500/15 px-3 py-1 text-xs font-bold text-[var(--vv-accent-cyan)]">
             {sec.badge}
           </span>
           <h2 class="mt-3 text-xl font-extrabold sm:text-2xl">{sec.title}</h2>
           <p class="mt-2 text-sm leading-relaxed text-[var(--vv-text-muted)]">{sec.intro}</p>
 
-          <ol class="mt-6 space-y-4">
-            {sec.steps.map((step, idx) => (
-              <li class="flex gap-3.5 rounded-2xl border border-[var(--vv-border)] bg-indigo-500/5 p-4">
-                <span class="vv-code flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-500/25 to-purple-500/30 text-xs font-bold text-[var(--vv-text)]">
-                  {idx + 1}
-                </span>
-                <div>
-                  <h3 class="text-sm font-bold text-[var(--vv-text)]">{step.title}</h3>
-                  <p class="mt-1 text-sm leading-relaxed text-[var(--vv-text-muted)]">{step.detail}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
+          {sec.id === 'faq' ? (
+            <div class="mt-6 space-y-3">
+              {sec.steps.map((step, idx) => (
+                <details
+                  open={idx === 0}
+                  class="group rounded-2xl border border-[var(--vv-border)] bg-indigo-500/5 p-4"
+                >
+                  <summary class="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-bold text-[var(--vv-text)]">
+                    <span>{step.title}</span>
+                    <svg
+                      class="h-4 w-4 shrink-0 text-[var(--vv-text-subtle)] transition-transform group-open:rotate-180"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      aria-hidden="true"
+                    >
+                      <path d="M6 9l6 6 6-6" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </summary>
+                  <p class="mt-3 border-t border-[var(--vv-border)] pt-3 text-sm leading-relaxed text-[var(--vv-text-muted)]">
+                    {step.detail}
+                  </p>
+                </details>
+              ))}
+            </div>
+          ) : (
+            <ol class="mt-6 space-y-4">
+              {sec.steps.map((step, idx) => (
+                <li class="flex gap-3.5 rounded-2xl border border-[var(--vv-border)] bg-indigo-500/5 p-4">
+                  <span class="vv-code flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-500/25 to-purple-500/30 text-xs font-bold text-[var(--vv-text)]">
+                    {idx + 1}
+                  </span>
+                  <div>
+                    <h3 class="text-sm font-bold text-[var(--vv-text)]">{step.title}</h3>
+                    <p class="mt-1 text-sm leading-relaxed text-[var(--vv-text-muted)]">{step.detail}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+
+          {sec.id === 'shizuku' && (
+            <div class="mt-5 rounded-2xl border border-[var(--vv-border)] bg-[#05012B]/90 p-4 text-slate-100">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-cyan-300">{docsExtra.adbTitle}</span>
+                <button
+                  id="vv-copy-adb"
+                  type="button"
+                  class="cursor-pointer rounded-lg border border-indigo-400/30 bg-indigo-500/20 px-3 py-1 text-xs font-semibold text-white transition-colors hover:border-cyan-400"
+                >
+                  {docsExtra.copyBtn}
+                </button>
+              </div>
+              <pre class="vv-code mt-2.5 overflow-x-auto text-xs leading-relaxed text-cyan-200"><code id="vv-adb-cmd">{adbCmd}</code></pre>
+            </div>
+          )}
 
           {sec.note && (
             <div class="mt-5 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-3 text-xs leading-relaxed text-[var(--vv-text)]">
@@ -73,3 +173,72 @@ const t = DICT[locale];
     </div>
   </div>
 </section>
+
+<script
+  is:inline
+  define:vars={{
+    copyText: docsExtra.copyBtn,
+    copiedText: docsExtra.copiedBtn,
+  }}
+>
+  (function () {
+    // Live filter search
+    var input = document.getElementById('vv-docs-search');
+    var sections = Array.from(document.querySelectorAll('[data-vv-doc-section]'));
+    var emptyBox = document.getElementById('vv-docs-empty');
+
+    if (input) {
+      input.addEventListener('input', function () {
+        var q = (input.value || '').trim().toLowerCase();
+        var visibleCount = 0;
+        sections.forEach(function (sec) {
+          var match = !q || (sec.textContent || '').toLowerCase().indexOf(q) !== -1;
+          if (match) {
+            sec.classList.remove('hidden');
+            visibleCount++;
+          } else {
+            sec.classList.add('hidden');
+          }
+        });
+        if (emptyBox) {
+          if (visibleCount === 0) emptyBox.classList.remove('hidden');
+          else emptyBox.classList.add('hidden');
+        }
+      });
+    }
+
+    // Copy ADB command
+    var adbBtn = document.getElementById('vv-copy-adb');
+    var adbCode = document.getElementById('vv-adb-cmd');
+    if (adbBtn && adbCode) {
+      adbBtn.addEventListener('click', function () {
+        var cmd = (adbCode.textContent || '').trim();
+        if (!cmd || !navigator.clipboard) return;
+        navigator.clipboard.writeText(cmd).then(function () {
+          adbBtn.textContent = copiedText;
+          setTimeout(function () { adbBtn.textContent = copyText; }, 1800);
+        });
+      });
+    }
+
+    // Scroll-spy TOC highlight
+    var tocLinks = Array.from(document.querySelectorAll('[data-vv-toc]'));
+    if (sections.length && tocLinks.length && 'IntersectionObserver' in window) {
+      var setActive = function (id) {
+        tocLinks.forEach(function (a) {
+          if (a.getAttribute('data-vv-toc') === id) {
+            a.classList.add('bg-indigo-500/15', 'text-[var(--vv-accent-cyan)]', 'font-semibold');
+          } else {
+            a.classList.remove('bg-indigo-500/15', 'text-[var(--vv-accent-cyan)]', 'font-semibold');
+          }
+        });
+      };
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (e.isIntersecting) setActive(e.target.id);
+        });
+      }, { rootMargin: '-20% 0px -65% 0px' });
+      sections.forEach(function (s) { io.observe(s); });
+    }
+  })();
+</script>

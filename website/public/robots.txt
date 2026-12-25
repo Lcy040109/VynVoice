@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://lcy040109.github.io/VynVoice/sitemap.xml

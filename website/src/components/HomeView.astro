@@ -1,4 +1,5 @@
 ---
+import QRCode from 'qrcode';
 import { DICT, localizePath, type Locale } from '../i18n/translations';
 import {
   formatBytes,
@@ -23,21 +24,194 @@ const screenshots = getRealScreenshots(base);
 const apkUrl = latest.apkAsset?.downloadUrl || latest.htmlUrl;
 const apkSize = latest.apkAsset ? formatBytes(latest.apkAsset.size) : '';
 const publishedDate = formatDate(latest.publishedAt, locale);
+
+const qrSvg = await QRCode.toString(apkUrl, {
+  type: 'svg',
+  margin: 1,
+  color: { dark: '#05012B', light: '#FFFFFF' },
+});
+
+const extra = {
+  'zh-CN': {
+    qrBtn: '手机扫码下载',
+    qrTitle: '手机扫码直接下载 APK',
+    qrDesc: '使用手机浏览器或系统相机扫描下方二维码，即可直连下载最新正式版安装包。',
+    qrClose: '关闭',
+    romEyebrow: '全品牌深度适配',
+    romHeading: '覆盖主流国产与海外 Android 系统',
+    romSub: '针对各品牌原生语音助手、精细音量步进与后台限制策略独立建模，开箱即用。',
+    roms: [
+      { brand: 'vivo / iQOO', os: 'OriginOS / FuntouchOS', native: '拦截蓝心小V · 小V圈搜换谷歌圈选 · 150级音量还原' },
+      { brand: '小米 / Redmi / POCO', os: 'HyperOS / MIUI', native: '拦截超级小爱 · 圈屏/传送门替换 · 侧滑返回防卡屏' },
+      { brand: 'OPPO / 一加 / realme', os: 'ColorOS / OxygenOS', native: '拦截小布助手 · 小布识屏替换 · Root 电源键直通' },
+      { brand: '华为 / 荣耀', os: 'HarmonyOS / MagicOS', native: '拦截小艺 / YOYO · 智慧识屏替换 · 后台保活优化' },
+      { brand: '三星 / 魅族 / 努比亚', os: 'One UI / Flyme / MyOS', native: '拦截 Bixby / Aicy · 实体音量键原生放行避让' },
+      { brand: 'Google Pixel & 类原生', os: 'Android 8.0 – 17 AOSP', native: '原生 CSService 15+ 圈选直通 · 完整适配 API 26–37' },
+    ],
+    quickEyebrow: '3 分钟上手',
+    quickHeading: '选择适合你的配置路径',
+    quickTabs: [
+      {
+        id: 'shizuku',
+        label: '免 Root + Shizuku（推荐）',
+        steps: [
+          '安装 VynVoice APK，如为 Android 13–17 先在应用信息页右上角 ⋮ 开启「允许受限制的设置」。',
+          '通过系统无线调试启动 Shizuku，在 VynVoice 设置页一键完成授权。',
+          '点击「Shizuku 设默认助理」与「一键开启无障碍」，即享双悬浮语音球热切与掉线自动守护。',
+        ],
+      },
+      {
+        id: 'noroot',
+        label: '纯免 Root 体验',
+        steps: [
+          '安装 VynVoice APK 后打开首页，在「默认 AI 模型」中选中你常用的 AI 语音助手。',
+          '前往系统无障碍开启「VynVoice（灵语）快捷助手」，即可启用 5 组音量键手势与官方助手拦截。',
+          '在设置页开启「后台隐藏卡片」与电池无限制，将控制中心磁贴加入下拉栏随时唤起。',
+        ],
+      },
+      {
+        id: 'root',
+        label: 'Root 系统层模式',
+        steps: [
+          '在首页开启「Root 模式（系统层直改）」，授予 Magisk / KernelSU / APatch 超级用户权限。',
+          '选择长按电源键直唤默认 AI 或仅修改默认数字助理，首次修改前自动备份原系统键值。',
+          '按需开启可逆冻结官方助手（pm disable-user）消除闪屏，随时支持一键无损还原。',
+        ],
+      },
+    ],
+    readDocs: '阅读完整图文文档 →',
+  },
+  'zh-TW': {
+    qrBtn: '手機掃碼下載',
+    qrTitle: '手機掃碼直接下載 APK',
+    qrDesc: '使用手機瀏覽器或相機掃描下方二維碼，即可直連下載最新正式版安裝包。',
+    qrClose: '關閉',
+    romEyebrow: '全品牌深度適配',
+    romHeading: '支援各大主流 Android 品牌系統',
+    romSub: '針對各品牌原生語音助手、精細音量步進與背景限制策略獨立適配，開箱即用。',
+    roms: [
+      { brand: 'vivo / iQOO', os: 'OriginOS / FuntouchOS', native: '攔截藍心小V · 圈搜切換 Google 畫圈搜尋 · 150級音量還原' },
+      { brand: '小米 / Redmi / POCO', os: 'HyperOS / MIUI', native: '攔截超級小愛 · 識屏替換 · 側滑返回防卡頓保護' },
+      { brand: 'OPPO / OnePlus / realme', os: 'ColorOS / OxygenOS', native: '攔截小布助手 · 識屏替換 · Root 電源鍵直通' },
+      { brand: '華為 / 榮耀', os: 'HarmonyOS / MagicOS', native: '攔截小藝 / YOYO · 智慧識屏替換 · 背景保活最佳化' },
+      { brand: '三星 / 魅族 / 努比亞', os: 'One UI / Flyme / MyOS', native: '攔截 Bixby / Aicy · 實體音量鍵原生放行避讓' },
+      { brand: 'Google Pixel & 類原生', os: 'Android 8.0 – 17 AOSP', native: '原生 CSService 15+ 畫圈搜尋直通 · 完整支援 API 26–37' },
+    ],
+    quickEyebrow: '3 分鐘上手',
+    quickHeading: '選擇最適合你的設定方式',
+    quickTabs: [
+      {
+        id: 'shizuku',
+        label: '免 Root + Shizuku（推薦）',
+        steps: [
+          '安裝 VynVoice APK，若為 Android 13–17 請於應用程式資訊頁右上角 ⋮ 開啟「允許受限制的設定」。',
+          '透過無線偵錯啟動 Shizuku，於 VynVoice 設定頁一鍵完成授權。',
+          '點選「Shizuku 設預設助理」與「一鍵開啟無障礙」，立即體驗雙懸浮語音球熱切與自動守護。',
+        ],
+      },
+      {
+        id: 'noroot',
+        label: '純免 Root 體驗',
+        steps: [
+          '安裝並開啟 VynVoice，在首頁「預設 AI 模型」選擇偏好的 AI 語音助手。',
+          '至系統無障礙啟用「VynVoice（靈語）快捷助手」，即可使用 5 組音量鍵手勢與助手攔截。',
+          '於設定頁開啟「背景隱藏卡片」與電池無限制，並可加入控制中心快捷磁貼。',
+        ],
+      },
+      {
+        id: 'root',
+        label: 'Root 系統層模式',
+        steps: [
+          '在首頁開啟「Root 模式（系統層直改）」，授予 Magisk / KernelSU / APatch 權限。',
+          '自選長按電源鍵直喚預設 AI 或僅改預設助理，首次修改前自動備份系統原始值。',
+          '可選用可逆停用官方助手（pm disable-user），隨時一鍵無損還原。',
+        ],
+      },
+    ],
+    readDocs: '閱讀完整使用文件 →',
+  },
+  en: {
+    qrBtn: 'Scan QR on Phone',
+    qrTitle: 'Scan to Download APK on Android',
+    qrDesc: 'Scan this QR code with your phone camera or browser to directly download the latest signed APK.',
+    qrClose: 'Close',
+    romEyebrow: 'Cross-ROM Engineering',
+    romHeading: 'Built for major global & Chinese Android ROMs',
+    romSub: 'Dedicated OEM profiles for built-in voice assistants, fine-grained volume restoration, and background policies.',
+    roms: [
+      { brand: 'vivo / iQOO', os: 'OriginOS / FuntouchOS', native: 'OEM wake-word handoff · Circle to Search swap · 150-step volume restore' },
+      { brand: 'Xiaomi / Redmi / POCO', os: 'HyperOS / MIUI', native: 'XiaoAi handoff · Screen-circle swap · Back-gesture freeze guard' },
+      { brand: 'OPPO / OnePlus / realme', os: 'ColorOS / OxygenOS', native: 'Breeno interception · Screen-vision swap · Root power-key watcher' },
+      { brand: 'Huawei / Honor', os: 'HarmonyOS / MagicOS', native: 'Celia / YOYO handoff · Smart-vision swap · Keep-alive tuning' },
+      { brand: 'Samsung / Meizu / Nubia', os: 'One UI / Flyme / MyOS', native: 'Bixby / Aicy interception · Native volume-key passthrough' },
+      { brand: 'Google Pixel & AOSP', os: 'Android 8.0 – 17', native: 'Native CSService 15+ passthrough · Full API 26–37 coverage' },
+    ],
+    quickEyebrow: '3-Minute Setup',
+    quickHeading: 'Pick your preferred privilege path',
+    quickTabs: [
+      {
+        id: 'shizuku',
+        label: 'No-Root + Shizuku (Recommended)',
+        steps: [
+          'Install the VynVoice APK. On Android 13–17, enable "Allow restricted settings" in App Info (⋮ menu).',
+          'Start Shizuku via Wireless Debugging and authorize VynVoice in the Settings tab.',
+          'Tap "Set Default Assistant" & "Enable Accessibility" for hot-swap overlays and automatic drop recovery.',
+        ],
+      },
+      {
+        id: 'noroot',
+        label: 'Pure No-Root',
+        steps: [
+          'Install VynVoice and select your preferred AI assistant under Default AI Model on Home.',
+          'Enable the VynVoice Accessibility Service to activate 5 hardware volume-key gestures and OEM handoff.',
+          'Turn on Recents Stealth & Unrestricted Battery in Settings, and add the Quick Settings tile.',
+        ],
+      },
+      {
+        id: 'root',
+        label: 'Root System Mode',
+        steps: [
+          'Enable Root System Mode on Home and grant superuser access via Magisk, KernelSU, or APatch.',
+          'Choose long-press power direct launch or default-assistant-only mode; original values back up automatically.',
+          'Optionally freeze built-in OEM assistants reversibly via pm disable-user with one-tap full restore.',
+        ],
+      },
+    ],
+    readDocs: 'Read full documentation →',
+  },
+}[locale];
+
+const featureIcons = [
+  'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3ZM19 10v2a7 7 0 0 1-14 0v-2M12 19v3',
+  'M7 16V4m0 0L3 8m4-4 4 4M17 8v12m0 0 4-4m-4 4-4-4',
+  'M12 3l1.9 5.8h6.1l-4.9 3.6 1.9 5.8L12 14.6 7 18.2l1.9-5.8L4 8.8h6.1L12 3z',
+  'M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14',
+  'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4',
+  'M13 2L3 14h9l-1 8 10-12h-9l1-8z',
+];
 ---
 
 <!-- Hero Section -->
 <section class="relative overflow-hidden pt-14 pb-16 sm:pt-20 sm:pb-24">
-  <div class="mx-auto max-w-6xl px-4 sm:px-6">
+  <div class="vv-hero-grid pointer-events-none absolute inset-0" aria-hidden="true"></div>
+
+  <div class="relative mx-auto max-w-6xl px-4 sm:px-6">
     <div class="mx-auto max-w-3xl text-center">
-      <!-- Official Logo -->
-      <div class="mx-auto mb-7 inline-flex items-center justify-center rounded-3xl p-1.5 shadow-2xl shadow-indigo-950/60 ring-1 ring-indigo-400/30 bg-[#05012B]">
-        <img
-          src={`${normalizedBase}vynvoice-logo.png`}
-          alt={t.siteName}
-          width="112"
-          height="112"
-          class="h-24 w-24 rounded-2xl sm:h-28 sm:w-28"
-        />
+      <!-- Official Logo with soft ambient aura -->
+      <div class="relative mx-auto mb-7 inline-flex items-center justify-center">
+        <div
+          class="vv-logo-aura pointer-events-none absolute -inset-4 rounded-[2rem] bg-gradient-to-tr from-cyan-500/35 via-blue-500/25 to-purple-600/35 blur-2xl"
+          aria-hidden="true"
+        ></div>
+        <div class="relative rounded-3xl bg-[#05012B] p-1.5 shadow-2xl shadow-indigo-950/70 ring-1 ring-cyan-300/30">
+          <img
+            src={`${normalizedBase}vynvoice-logo.png`}
+            alt={t.siteName}
+            width="112"
+            height="112"
+            class="h-24 w-24 rounded-2xl sm:h-28 sm:w-28"
+          />
+        </div>
       </div>
 
       <!-- Version Pill -->
@@ -66,7 +240,7 @@ const publishedDate = formatDate(latest.publishedAt, locale);
       </p>
 
       <!-- CTA Buttons -->
-      <div class="mt-8 flex flex-wrap items-center justify-center gap-3.5">
+      <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
         <a
           href={apkUrl}
           data-vv-latest-apk
@@ -79,13 +253,27 @@ const publishedDate = formatDate(latest.publishedAt, locale);
           <span class="vv-code rounded-md bg-white/15 px-2 py-0.5 text-xs" data-vv-latest-tag>{latest.tagName}</span>
         </a>
 
+        <button
+          id="vv-open-qr"
+          type="button"
+          class="vv-btn-secondary hidden cursor-pointer items-center gap-2 rounded-2xl px-5 py-3.5 text-sm font-semibold sm:inline-flex"
+        >
+          <svg class="h-4 w-4 text-[var(--vv-accent-cyan)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1" />
+            <rect x="14" y="3" width="7" height="7" rx="1" />
+            <rect x="3" y="14" width="7" height="7" rx="1" />
+            <path d="M14 14h3v3h-3zM20 14v3h-1M14 20h6" stroke-linecap="round" />
+          </svg>
+          <span>{extra.qrBtn}</span>
+        </button>
+
         <a
           href={GITHUB_REPO_URL}
           target="_blank"
           rel="noopener noreferrer"
-          class="vv-btn-secondary inline-flex items-center gap-2 rounded-2xl px-6 py-3.5 text-sm font-semibold sm:text-base"
+          class="vv-btn-secondary inline-flex items-center gap-2 rounded-2xl px-5 py-3.5 text-sm font-semibold"
         >
-          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
           </svg>
           <span>{t.hero.viewGithub}</span>
@@ -123,7 +311,7 @@ const publishedDate = formatDate(latest.publishedAt, locale);
 </section>
 
 <!-- Core Features -->
-<section class="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+<section class="vv-reveal mx-auto max-w-6xl px-4 py-14 sm:px-6">
   <div class="mx-auto max-w-2xl text-center">
     <span class="text-xs font-bold tracking-widest text-[var(--vv-accent-cyan)] uppercase">{t.features.eyebrow}</span>
     <h2 class="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{t.features.heading}</h2>
@@ -131,11 +319,18 @@ const publishedDate = formatDate(latest.publishedAt, locale);
   </div>
 
   <div class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-    {t.features.items.map((feat) => (
-      <article class="vv-glass group rounded-2xl p-6 transition-all hover:border-[var(--vv-border-strong)]">
-        <span class="inline-block rounded-full bg-gradient-to-r from-cyan-500/15 to-purple-500/20 px-3 py-1 text-xs font-semibold text-[var(--vv-accent-cyan)]">
-          {feat.tag}
-        </span>
+    {t.features.items.map((feat, idx) => (
+      <article class="vv-glass vv-card-hover rounded-2xl p-6">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500/20 via-blue-500/20 to-purple-500/25 text-[var(--vv-accent-cyan)] ring-1 ring-indigo-400/20">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d={featureIcons[idx % featureIcons.length]} />
+            </svg>
+          </div>
+          <span class="rounded-full bg-indigo-500/12 px-3 py-1 text-[11px] font-semibold text-[var(--vv-accent-cyan)]">
+            {feat.tag}
+          </span>
+        </div>
         <h3 class="mt-4 text-lg font-bold leading-snug">{feat.title}</h3>
         <p class="mt-2.5 text-sm leading-relaxed text-[var(--vv-text-muted)]">{feat.desc}</p>
       </article>
@@ -144,7 +339,7 @@ const publishedDate = formatDate(latest.publishedAt, locale);
 </section>
 
 <!-- Multi-AI Ecosystem -->
-<section class="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+<section class="vv-reveal mx-auto max-w-6xl px-4 py-12 sm:px-6">
   <div class="vv-glass rounded-3xl p-6 sm:p-10">
     <div class="max-w-2xl">
       <span class="text-xs font-bold tracking-widest text-[var(--vv-accent-cyan)] uppercase">{t.aiEcosystem.eyebrow}</span>
@@ -154,54 +349,127 @@ const publishedDate = formatDate(latest.publishedAt, locale);
 
     <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {t.aiEcosystem.targets.map((item) => (
-        <div class="rounded-2xl border border-[var(--vv-border)] bg-indigo-500/5 p-4">
-          <div class="text-sm font-bold text-[var(--vv-text)]">{item.name}</div>
-          <div class="mt-1 text-xs text-[var(--vv-text-muted)]">{item.desc}</div>
+        <div class="vv-card-hover rounded-2xl border border-[var(--vv-border)] bg-indigo-500/5 p-4">
+          <div class="flex items-center gap-2">
+            <span class="h-2 w-2 rounded-full bg-gradient-to-r from-cyan-400 to-purple-500"></span>
+            <div class="text-sm font-bold text-[var(--vv-text)]">{item.name}</div>
+          </div>
+          <div class="mt-1.5 text-xs leading-relaxed text-[var(--vv-text-muted)]">{item.desc}</div>
         </div>
       ))}
     </div>
   </div>
 </section>
 
-<!-- Real Screenshots Section (never fabricated) -->
-<section class="mx-auto max-w-6xl px-4 py-14 sm:px-6">
-  <div class="mx-auto max-w-2xl text-center">
-    <span class="text-xs font-bold tracking-widest text-[var(--vv-accent-cyan)] uppercase">{t.screenshots.eyebrow}</span>
-    <h2 class="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{t.screenshots.heading}</h2>
-    <p class="mt-2.5 text-sm text-[var(--vv-text-muted)]">{t.screenshots.subheading}</p>
-  </div>
+<!-- Real Screenshots Gallery (auto-shown when real device captures exist) -->
+{screenshots.length > 0 && (
+  <section class="vv-reveal mx-auto max-w-6xl px-4 py-14 sm:px-6">
+    <div class="mx-auto max-w-2xl text-center">
+      <span class="text-xs font-bold tracking-widest text-[var(--vv-accent-cyan)] uppercase">{t.screenshots.eyebrow}</span>
+      <h2 class="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{t.screenshots.heading}</h2>
+      <p class="mt-2.5 text-sm text-[var(--vv-text-muted)]">{t.screenshots.subheading}</p>
+    </div>
 
-  {screenshots.length > 0 ? (
     <div class="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
       {screenshots.map((shot) => (
-        <figure class="vv-glass overflow-hidden rounded-2xl p-3">
-          <img
-            src={shot.src}
-            alt={shot.label}
-            loading="lazy"
-            class="w-full rounded-xl border border-[var(--vv-border)] object-cover"
-          />
+        <figure class="vv-glass vv-card-hover overflow-hidden rounded-2xl p-3">
+          <button
+            type="button"
+            data-vv-lightbox={shot.src}
+            data-vv-lightbox-alt={shot.label}
+            class="block w-full cursor-zoom-in overflow-hidden rounded-xl"
+          >
+            <img
+              src={shot.src}
+              alt={shot.label}
+              loading="lazy"
+              class="w-full rounded-xl border border-[var(--vv-border)] object-cover"
+            />
+          </button>
           <figcaption class="mt-3 text-center text-xs font-medium text-[var(--vv-text-muted)]">{shot.label}</figcaption>
         </figure>
       ))}
     </div>
-  ) : (
-    <div class="vv-glass mx-auto mt-8 max-w-3xl rounded-2xl p-6 text-center sm:p-8">
-      <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-500/15 text-[var(--vv-accent-cyan)]">
-        <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-          <rect x="7" y="2" width="10" height="20" rx="2.5" />
-          <path d="M11 18h2" stroke-linecap="round" />
-        </svg>
+  </section>
+)}
+
+<!-- Cross-ROM Support Matrix -->
+<section class="vv-reveal mx-auto max-w-6xl px-4 py-12 sm:px-6">
+  <div class="mx-auto max-w-2xl text-center">
+    <span class="text-xs font-bold tracking-widest text-[var(--vv-accent-cyan)] uppercase">{extra.romEyebrow}</span>
+    <h2 class="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{extra.romHeading}</h2>
+    <p class="mt-2.5 text-sm text-[var(--vv-text-muted)]">{extra.romSub}</p>
+  </div>
+
+  <div class="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    {extra.roms.map((rom) => (
+      <article class="vv-glass vv-card-hover rounded-2xl p-5">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-sm font-bold text-[var(--vv-text)]">{rom.brand}</h3>
+          <span class="vv-code rounded-md bg-indigo-500/12 px-2 py-0.5 text-[11px] font-semibold text-[var(--vv-accent-cyan)]">
+            {rom.os}
+          </span>
+        </div>
+        <p class="mt-2.5 text-xs leading-relaxed text-[var(--vv-text-muted)]">{rom.native}</p>
+      </article>
+    ))}
+  </div>
+</section>
+
+<!-- Interactive 3-Mode Quick Start -->
+<section class="vv-reveal mx-auto max-w-5xl px-4 py-12 sm:px-6">
+  <div class="vv-glass rounded-3xl p-6 sm:p-9">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <span class="text-xs font-bold tracking-widest text-[var(--vv-accent-cyan)] uppercase">{extra.quickEyebrow}</span>
+        <h2 class="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{extra.quickHeading}</h2>
       </div>
-      <h3 class="mt-4 text-base font-bold">{t.screenshots.emptyTitle}</h3>
-      <p class="mt-2 text-sm leading-relaxed text-[var(--vv-text-muted)]">{t.screenshots.emptyDesc}</p>
-      <p class="vv-code mt-3 text-xs text-[var(--vv-text-subtle)]">{t.screenshots.emptyHint}</p>
+      <a href={localizePath(base, locale, 'docs/')} class="text-xs font-bold text-[var(--vv-accent-cyan)] hover:underline">
+        {extra.readDocs}
+      </a>
     </div>
-  )}
+
+    <div class="mt-6 flex flex-wrap gap-2" role="tablist" aria-label="Quick start modes">
+      {extra.quickTabs.map((tab, i) => (
+        <button
+          type="button"
+          role="tab"
+          data-vv-qtab={tab.id}
+          aria-selected={i === 0 ? 'true' : 'false'}
+          class:list={[
+            'cursor-pointer rounded-xl px-4 py-2 text-xs font-bold transition-all sm:text-sm',
+            i === 0
+              ? 'vv-btn-primary'
+              : 'vv-btn-secondary text-[var(--vv-text-muted)]',
+          ]}
+        >
+          {tab.label}
+        </button>
+      ))}
+    </div>
+
+    <div class="mt-6">
+      {extra.quickTabs.map((tab, i) => (
+        <ol
+          data-vv-qpanel={tab.id}
+          class:list={['grid gap-4 sm:grid-cols-3', i !== 0 && 'hidden']}
+        >
+          {tab.steps.map((step, sIdx) => (
+            <li class="rounded-2xl border border-[var(--vv-border)] bg-indigo-500/5 p-4">
+              <div class="vv-code inline-flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-500/25 to-purple-500/30 text-xs font-bold">
+                0{sIdx + 1}
+              </div>
+              <p class="mt-3 text-xs leading-relaxed text-[var(--vv-text-muted)] sm:text-sm">{step}</p>
+            </li>
+          ))}
+        </ol>
+      ))}
+    </div>
+  </div>
 </section>
 
 <!-- Channel Comparison Matrix -->
-<section class="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+<section class="vv-reveal mx-auto max-w-6xl px-4 py-12 sm:px-6">
   <div class="mx-auto max-w-2xl text-center">
     <span class="text-xs font-bold tracking-widest text-[var(--vv-accent-cyan)] uppercase">{t.matrix.eyebrow}</span>
     <h2 class="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{t.matrix.heading}</h2>
@@ -221,8 +489,8 @@ const publishedDate = formatDate(latest.publishedAt, locale);
           <tr class="hover:bg-indigo-500/5">
             <td class="px-5 py-3.5 font-medium text-[var(--vv-text)]">{row[0]}</td>
             <td class="px-5 py-3.5 text-[var(--vv-text-muted)]">{row[1]}</td>
-            <td class="px-5 py-3.5 text-[var(--vv-accent-cyan)] font-medium">{row[2]}</td>
-            <td class="px-5 py-3.5 text-purple-400 font-medium">{row[3]}</td>
+            <td class="px-5 py-3.5 font-medium text-[var(--vv-accent-cyan)]">{row[2]}</td>
+            <td class="px-5 py-3.5 font-medium text-purple-500 dark:text-purple-400">{row[3]}</td>
           </tr>
         ))}
       </tbody>
@@ -230,32 +498,128 @@ const publishedDate = formatDate(latest.publishedAt, locale);
   </div>
 </section>
 
-<!-- Progressive client-side latest release refresh -->
+<!-- QR Download Modal -->
+<div
+  id="vv-qr-modal"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="vv-qr-title"
+  class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+>
+  <div class="vv-glass w-full max-w-sm rounded-3xl p-6 text-center shadow-2xl">
+    <h3 id="vv-qr-title" class="text-lg font-bold">{extra.qrTitle}</h3>
+    <p class="mt-1.5 text-xs leading-relaxed text-[var(--vv-text-muted)]">{extra.qrDesc}</p>
+    <div class="mx-auto mt-5 inline-block rounded-2xl bg-white p-3.5 shadow-inner [&>svg]:h-48 [&>svg]:w-48" set:html={qrSvg} />
+    <p class="vv-code mt-3 text-xs text-[var(--vv-accent-cyan)]">{latest.apkAsset?.name || `VynVoice-${latest.version}.apk`}</p>
+    <button
+      id="vv-close-qr"
+      type="button"
+      class="vv-btn-primary mt-5 w-full cursor-pointer rounded-xl py-2.5 text-sm font-bold"
+    >
+      {extra.qrClose}
+    </button>
+  </div>
+</div>
+
+<!-- Lightbox Modal for Real Screenshots -->
+<div
+  id="vv-lightbox"
+  role="dialog"
+  aria-modal="true"
+  class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
+>
+  <img id="vv-lightbox-img" src="" alt="" class="max-h-[88vh] max-w-[92vw] rounded-2xl shadow-2xl" />
+</div>
+
 <script is:inline define:vars={{ apiUrl: GITHUB_API_RELEASES }}>
-  (async function () {
-    try {
-      var res = await fetch(apiUrl, { headers: { Accept: 'application/vnd.github+json' } });
-      if (!res.ok) return;
-      var list = await res.json();
-      var latest = Array.isArray(list) ? list.find(function (r) { return !r.draft && !r.prerelease; }) || list[0] : null;
-      if (!latest || !latest.tag_name) return;
-      var apk = Array.isArray(latest.assets)
-        ? latest.assets.find(function (a) { return a.name && a.name.toLowerCase().endsWith('.apk'); })
-        : null;
-      document.querySelectorAll('[data-vv-latest-tag]').forEach(function (el) {
-        el.textContent = latest.tag_name;
-      });
-      if (apk && apk.browser_download_url) {
-        document.querySelectorAll('[data-vv-latest-apk]').forEach(function (el) {
-          el.setAttribute('href', apk.browser_download_url);
+  (function () {
+    // Quick start tabs
+    var tabs = document.querySelectorAll('[data-vv-qtab]');
+    var panels = document.querySelectorAll('[data-vv-qpanel]');
+    tabs.forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        var target = tab.getAttribute('data-vv-qtab');
+        tabs.forEach(function (tb) {
+          var active = tb.getAttribute('data-vv-qtab') === target;
+          tb.setAttribute('aria-selected', String(active));
+          tb.className = active
+            ? 'vv-btn-primary cursor-pointer rounded-xl px-4 py-2 text-xs font-bold transition-all sm:text-sm'
+            : 'vv-btn-secondary cursor-pointer rounded-xl px-4 py-2 text-xs font-bold text-[var(--vv-text-muted)] transition-all sm:text-sm';
         });
-        if (apk.size) {
-          var sizeTxt = apk.size < 1048576 ? (apk.size / 1024).toFixed(1) + ' KB' : (apk.size / 1048576).toFixed(2) + ' MB';
-          document.querySelectorAll('[data-vv-latest-size]').forEach(function (el) {
-            el.textContent = '· ' + sizeTxt;
+        panels.forEach(function (panel) {
+          if (panel.getAttribute('data-vv-qpanel') === target) {
+            panel.classList.remove('hidden');
+          } else {
+            panel.classList.add('hidden');
+          }
+        });
+      });
+    });
+
+    // QR modal
+    var openQr = document.getElementById('vv-open-qr');
+    var qrModal = document.getElementById('vv-qr-modal');
+    var closeQr = document.getElementById('vv-close-qr');
+    if (openQr && qrModal) {
+      var hideQr = function () {
+        qrModal.classList.add('hidden');
+        qrModal.classList.remove('flex');
+      };
+      openQr.addEventListener('click', function () {
+        qrModal.classList.remove('hidden');
+        qrModal.classList.add('flex');
+      });
+      if (closeQr) closeQr.addEventListener('click', hideQr);
+      qrModal.addEventListener('click', function (e) {
+        if (e.target === qrModal) hideQr();
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') hideQr();
+      });
+    }
+
+    // Lightbox for real screenshots
+    var lb = document.getElementById('vv-lightbox');
+    var lbImg = document.getElementById('vv-lightbox-img');
+    if (lb && lbImg) {
+      document.querySelectorAll('[data-vv-lightbox]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          lbImg.setAttribute('src', btn.getAttribute('data-vv-lightbox') || '');
+          lbImg.setAttribute('alt', btn.getAttribute('data-vv-lightbox-alt') || '');
+          lb.classList.remove('hidden');
+          lb.classList.add('flex');
+        });
+      });
+      lb.addEventListener('click', function () {
+        lb.classList.add('hidden');
+        lb.classList.remove('flex');
+      });
+    }
+
+    // Progressive client-side latest release refresh
+    fetch(apiUrl, { headers: { Accept: 'application/vnd.github+json' } })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (list) {
+        var latest = Array.isArray(list) ? list.find(function (r) { return !r.draft && !r.prerelease; }) || list[0] : null;
+        if (!latest || !latest.tag_name) return;
+        var apk = Array.isArray(latest.assets)
+          ? latest.assets.find(function (a) { return a.name && a.name.toLowerCase().endsWith('.apk'); })
+          : null;
+        document.querySelectorAll('[data-vv-latest-tag]').forEach(function (el) {
+          el.textContent = latest.tag_name;
+        });
+        if (apk && apk.browser_download_url) {
+          document.querySelectorAll('[data-vv-latest-apk]').forEach(function (el) {
+            el.setAttribute('href', apk.browser_download_url);
           });
+          if (apk.size) {
+            var sizeTxt = apk.size < 1048576 ? (apk.size / 1024).toFixed(1) + ' KB' : (apk.size / 1048576).toFixed(2) + ' MB';
+            document.querySelectorAll('[data-vv-latest-size]').forEach(function (el) {
+              el.textContent = '· ' + sizeTxt;
+            });
+          }
         }
-      }
-    } catch (e) {}
+      })
+      .catch(function () {});
   })();
 </script>

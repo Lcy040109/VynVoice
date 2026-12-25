@@ -1,4 +1,5 @@
 ---
+import QRCode from 'qrcode';
 import { DICT, type Locale } from '../i18n/translations';
 import {
   extractReleaseBullets,
@@ -18,6 +19,21 @@ const t = DICT[locale];
 const latest = releases.find((r) => !r.prerelease) || releases[0];
 const history = releases.filter((r) => r.tagName !== latest.tagName);
 const latestBullets = extractReleaseBullets(latest.body);
+
+const shaMatch = latest.body.match(/SHA-256[^`]*`([a-f0-9]{64})`/i);
+const latestSha256 = shaMatch ? shaMatch[1] : '';
+const apkUrl = latest.apkAsset?.downloadUrl || latest.htmlUrl;
+const qrSvg = await QRCode.toString(apkUrl, {
+  type: 'svg',
+  margin: 1,
+  color: { dark: '#05012B', light: '#FFFFFF' },
+});
+
+const dlExtra = {
+  'zh-CN': { copySha: '复制 SHA-256', copied: '已复制 ✓', scanTip: '手机扫码直下 APK' },
+  'zh-TW': { copySha: '複製 SHA-256', copied: '已複製 ✓', scanTip: '手機掃碼直下 APK' },
+  en: { copySha: 'Copy SHA-256', copied: 'Copied ✓', scanTip: 'Scan to Download APK' },
+}[locale];
 ---
 
 <section class="mx-auto max-w-5xl px-4 py-12 sm:px-6 sm:py-16">
@@ -33,46 +49,52 @@ const latestBullets = extractReleaseBullets(latest.body);
 
   <!-- Latest Release Card -->
   <article class="vv-glass mt-8 rounded-3xl p-6 sm:p-8">
-    <div class="flex flex-wrap items-center justify-between gap-4">
+    <div class="grid gap-6 md:grid-cols-[1fr_auto] md:items-start">
       <div>
         <span class="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-cyan-500/20 to-purple-500/25 px-3 py-1 text-xs font-bold text-[var(--vv-accent-cyan)]">
           <span class="h-2 w-2 rounded-full bg-cyan-400"></span>
           {t.downloads.latestBadge}
         </span>
         <h2 class="mt-3 text-2xl font-extrabold sm:text-3xl" id="vv-dl-title">{latest.title}</h2>
-      </div>
 
-      <div class="flex flex-wrap gap-3">
-        <a
-          id="vv-dl-apk-btn"
-          href={latest.apkAsset?.downloadUrl || latest.htmlUrl}
-          class="vv-btn-primary inline-flex items-center gap-2 rounded-2xl px-6 py-3 text-sm font-bold"
-        >
-          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-            <path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 19h16" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-          <span>{t.downloads.downloadBtn}</span>
-        </a>
-
-        {latest.sha256Asset && (
+        <div class="mt-5 flex flex-wrap gap-3">
           <a
-            id="vv-dl-sha-btn"
-            href={latest.sha256Asset.downloadUrl}
+            id="vv-dl-apk-btn"
+            href={apkUrl}
+            class="vv-btn-primary inline-flex items-center gap-2 rounded-2xl px-6 py-3 text-sm font-bold"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 19h16" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span>{t.downloads.downloadBtn}</span>
+          </a>
+
+          {latest.sha256Asset && (
+            <a
+              id="vv-dl-sha-btn"
+              href={latest.sha256Asset.downloadUrl}
+              class="vv-btn-secondary inline-flex items-center rounded-2xl px-4 py-3 text-xs font-semibold"
+            >
+              {t.downloads.sha256Btn}
+            </a>
+          )}
+
+          <a
+            id="vv-dl-page-btn"
+            href={latest.htmlUrl}
+            target="_blank"
+            rel="noopener noreferrer"
             class="vv-btn-secondary inline-flex items-center rounded-2xl px-4 py-3 text-xs font-semibold"
           >
-            {t.downloads.sha256Btn}
+            {t.downloads.releasePageBtn} ↗
           </a>
-        )}
+        </div>
+      </div>
 
-        <a
-          id="vv-dl-page-btn"
-          href={latest.htmlUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          class="vv-btn-secondary inline-flex items-center rounded-2xl px-4 py-3 text-xs font-semibold"
-        >
-          {t.downloads.releasePageBtn} ↗
-        </a>
+      <!-- Inline QR for desktop users -->
+      <div class="hidden flex-col items-center rounded-2xl border border-[var(--vv-border)] bg-indigo-500/5 p-3 text-center md:flex">
+        <div class="rounded-xl bg-white p-2 [&>svg]:h-28 [&>svg]:w-28" set:html={qrSvg} />
+        <span class="mt-2 text-[11px] font-medium text-[var(--vv-text-subtle)]">{dlExtra.scanTip}</span>
       </div>
     </div>
 
@@ -92,6 +114,22 @@ const latestBullets = extractReleaseBullets(latest.body);
         <div class="vv-code mt-1 text-sm font-bold text-[var(--vv-accent-cyan)]">com.vynvoice.app</div>
       </div>
     </div>
+
+    {latestSha256 && (
+      <div class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--vv-border)] bg-indigo-500/5 px-4 py-3">
+        <div class="min-w-0 flex-1">
+          <span class="text-[11px] font-semibold text-[var(--vv-text-subtle)]">SHA-256</span>
+          <code id="vv-sha-val" class="vv-code block truncate text-xs text-[var(--vv-text)]">{latestSha256}</code>
+        </div>
+        <button
+          id="vv-copy-sha"
+          type="button"
+          class="vv-btn-secondary shrink-0 cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-semibold"
+        >
+          {dlExtra.copySha}
+        </button>
+      </div>
+    )}
 
     {latestBullets.length > 0 && (
       <div class="mt-7 border-t border-[var(--vv-border)] pt-6">
@@ -157,7 +195,7 @@ const latestBullets = extractReleaseBullets(latest.body);
   </div>
 </section>
 
-<!-- Client-side live sync with GitHub Releases API -->
+<!-- Client-side live sync & copy SHA-256 -->
 <script
   is:inline
   define:vars={{
@@ -165,95 +203,115 @@ const latestBullets = extractReleaseBullets(latest.body);
     localeCode: locale,
     liveUpToDateText: t.downloads.liveUpToDate,
     downloadLabel: t.downloads.downloadBtn,
+    copyLabel: dlExtra.copySha,
+    copiedLabel: dlExtra.copied,
   }}
 >
-  (async function () {
-    try {
-      var res = await fetch(apiUrl, { headers: { Accept: 'application/vnd.github+json' } });
-      if (!res.ok) return;
-      var raw = await res.json();
-      var list = Array.isArray(raw) ? raw.filter(function (r) { return !r.draft; }) : [];
-      if (!list.length) return;
-      var latest = list.find(function (r) { return !r.prerelease; }) || list[0];
-      var apk = (latest.assets || []).find(function (a) { return a.name && a.name.toLowerCase().endsWith('.apk'); });
-      var sha = (latest.assets || []).find(function (a) { return a.name && a.name.toLowerCase().endsWith('.sha256'); });
-
-      var fmtSize = function (b) {
-        if (!b) return '—';
-        return b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(2) + ' MB';
-      };
-      var fmtDate = function (iso) {
-        if (!iso) return '—';
-        try {
-          return new Intl.DateTimeFormat(localeCode, { year: 'numeric', month: 'short', day: 'numeric' }).format(new Date(iso));
-        } catch (e) {
-          return iso.slice(0, 10);
-        }
-      };
-
-      var titleEl = document.getElementById('vv-dl-title');
-      if (titleEl && latest.name) titleEl.textContent = latest.name;
-      var dateEl = document.getElementById('vv-dl-date');
-      if (dateEl) dateEl.textContent = fmtDate(latest.published_at || latest.created_at);
-      var sizeEl = document.getElementById('vv-dl-size');
-      if (sizeEl && apk) sizeEl.textContent = fmtSize(apk.size);
-      var apkBtn = document.getElementById('vv-dl-apk-btn');
-      if (apkBtn && apk && apk.browser_download_url) apkBtn.setAttribute('href', apk.browser_download_url);
-      var shaBtn = document.getElementById('vv-dl-sha-btn');
-      if (shaBtn && sha && sha.browser_download_url) shaBtn.setAttribute('href', sha.browser_download_url);
-      var pageBtn = document.getElementById('vv-dl-page-btn');
-      if (pageBtn && latest.html_url) pageBtn.setAttribute('href', latest.html_url);
-
-      var statusEl = document.getElementById('vv-live-status');
-      if (statusEl) statusEl.textContent = liveUpToDateText + ' (' + latest.tag_name + ')';
-
-      var history = list.filter(function (r) { return r.tag_name !== latest.tag_name; });
-      var histBox = document.getElementById('vv-history-list');
-      if (histBox && history.length > 0) {
-        histBox.innerHTML = '';
-        history.forEach(function (rel) {
-          var rApk = (rel.assets || []).find(function (a) { return a.name && a.name.toLowerCase().endsWith('.apk'); });
-          var card = document.createElement('article');
-          card.className = 'vv-glass flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5';
-          var left = document.createElement('div');
-          var top = document.createElement('div');
-          top.className = 'flex items-center gap-2.5';
-          var tagSpan = document.createElement('span');
-          tagSpan.className = 'vv-code text-base font-bold text-[var(--vv-accent-cyan)]';
-          tagSpan.textContent = rel.tag_name;
-          var dSpan = document.createElement('span');
-          dSpan.className = 'text-xs text-[var(--vv-text-subtle)]';
-          dSpan.textContent = fmtDate(rel.published_at || rel.created_at) + (rApk ? ' · ' + fmtSize(rApk.size) : '');
-          top.appendChild(tagSpan);
-          top.appendChild(dSpan);
-          var sub = document.createElement('p');
-          sub.className = 'mt-1 text-sm text-[var(--vv-text-muted)]';
-          sub.textContent = rel.name || rel.tag_name;
-          left.appendChild(top);
-          left.appendChild(sub);
-
-          var right = document.createElement('div');
-          right.className = 'flex items-center gap-2.5';
-          if (rApk && rApk.browser_download_url) {
-            var a1 = document.createElement('a');
-            a1.href = rApk.browser_download_url;
-            a1.className = 'vv-btn-secondary rounded-xl px-4 py-2 text-xs font-semibold';
-            a1.textContent = downloadLabel;
-            right.appendChild(a1);
-          }
-          var a2 = document.createElement('a');
-          a2.href = rel.html_url;
-          a2.target = '_blank';
-          a2.rel = 'noopener noreferrer';
-          a2.className = 'text-xs font-semibold text-[var(--vv-accent-cyan)] hover:underline';
-          a2.textContent = 'Release ↗';
-          right.appendChild(a2);
-
-          card.appendChild(left);
-          card.appendChild(right);
-          histBox.appendChild(card);
+  (function () {
+    var copyBtn = document.getElementById('vv-copy-sha');
+    var shaEl = document.getElementById('vv-sha-val');
+    if (copyBtn && shaEl) {
+      copyBtn.addEventListener('click', function () {
+        var val = (shaEl.textContent || '').trim();
+        if (!val || !navigator.clipboard) return;
+        navigator.clipboard.writeText(val).then(function () {
+          copyBtn.textContent = copiedLabel;
+          setTimeout(function () { copyBtn.textContent = copyLabel; }, 1800);
         });
-      }
-    } catch (e) {}
+      });
+    }
+
+    fetch(apiUrl, { headers: { Accept: 'application/vnd.github+json' } })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (raw) {
+        var list = Array.isArray(raw) ? raw.filter(function (r) { return !r.draft; }) : [];
+        if (!list.length) return;
+        var latest = list.find(function (r) { return !r.prerelease; }) || list[0];
+        var apk = (latest.assets || []).find(function (a) { return a.name && a.name.toLowerCase().endsWith('.apk'); });
+        var sha = (latest.assets || []).find(function (a) { return a.name && a.name.toLowerCase().endsWith('.sha256'); });
+
+        var fmtSize = function (b) {
+          if (!b) return '—';
+          return b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(2) + ' MB';
+        };
+        var fmtDate = function (iso) {
+          if (!iso) return '—';
+          try {
+            return new Intl.DateTimeFormat(localeCode, { year: 'numeric', month: 'short', day: 'numeric' }).format(new Date(iso));
+          } catch (e) {
+            return iso.slice(0, 10);
+          }
+        };
+
+        var titleEl = document.getElementById('vv-dl-title');
+        if (titleEl && latest.name) titleEl.textContent = latest.name;
+        var dateEl = document.getElementById('vv-dl-date');
+        if (dateEl) dateEl.textContent = fmtDate(latest.published_at || latest.created_at);
+        var sizeEl = document.getElementById('vv-dl-size');
+        if (sizeEl && apk) sizeEl.textContent = fmtSize(apk.size);
+        var apkBtn = document.getElementById('vv-dl-apk-btn');
+        if (apkBtn && apk && apk.browser_download_url) apkBtn.setAttribute('href', apk.browser_download_url);
+        var shaBtn = document.getElementById('vv-dl-sha-btn');
+        if (shaBtn && sha && sha.browser_download_url) shaBtn.setAttribute('href', sha.browser_download_url);
+        var pageBtn = document.getElementById('vv-dl-page-btn');
+        if (pageBtn && latest.html_url) pageBtn.setAttribute('href', latest.html_url);
+
+        if (shaEl && latest.body) {
+          var m = latest.body.match(/SHA-256[^`]*`([a-f0-9]{64})`/i);
+          if (m) shaEl.textContent = m[1];
+        }
+
+        var statusEl = document.getElementById('vv-live-status');
+        if (statusEl) statusEl.textContent = liveUpToDateText + ' (' + latest.tag_name + ')';
+
+        var history = list.filter(function (r) { return r.tag_name !== latest.tag_name; });
+        var histBox = document.getElementById('vv-history-list');
+        if (histBox && history.length > 0) {
+          histBox.innerHTML = '';
+          history.forEach(function (rel) {
+            var rApk = (rel.assets || []).find(function (a) { return a.name && a.name.toLowerCase().endsWith('.apk'); });
+            var card = document.createElement('article');
+            card.className = 'vv-glass flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5';
+            var left = document.createElement('div');
+            var top = document.createElement('div');
+            top.className = 'flex items-center gap-2.5';
+            var tagSpan = document.createElement('span');
+            tagSpan.className = 'vv-code text-base font-bold text-[var(--vv-accent-cyan)]';
+            tagSpan.textContent = rel.tag_name;
+            var dSpan = document.createElement('span');
+            dSpan.className = 'text-xs text-[var(--vv-text-subtle)]';
+            dSpan.textContent = fmtDate(rel.published_at || rel.created_at) + (rApk ? ' · ' + fmtSize(rApk.size) : '');
+            top.appendChild(tagSpan);
+            top.appendChild(dSpan);
+            var sub = document.createElement('p');
+            sub.className = 'mt-1 text-sm text-[var(--vv-text-muted)]';
+            sub.textContent = rel.name || rel.tag_name;
+            left.appendChild(top);
+            left.appendChild(sub);
+
+            var right = document.createElement('div');
+            right.className = 'flex items-center gap-2.5';
+            if (rApk && rApk.browser_download_url) {
+              var a1 = document.createElement('a');
+              a1.href = rApk.browser_download_url;
+              a1.className = 'vv-btn-secondary rounded-xl px-4 py-2 text-xs font-semibold';
+              a1.textContent = downloadLabel;
+              right.appendChild(a1);
+            }
+            var a2 = document.createElement('a');
+            a2.href = rel.html_url;
+            a2.target = '_blank';
+            a2.rel = 'noopener noreferrer';
+            a2.className = 'text-xs font-semibold text-[var(--vv-accent-cyan)] hover:underline';
+            a2.textContent = 'Release ↗';
+            right.appendChild(a2);
+
+            card.appendChild(left);
+            card.appendChild(right);
+            histBox.appendChild(card);
+          });
+        }
+      })
+      .catch(function () {});
   })();
 </script>
