@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">GVoice Air</string>
+    <string name="app_name">VynVoice（灵语）</string>
     <string name="tile_voice_label">AI 快捷唤起</string>
-    <string name="a11y_service_label">GVoice Air 快捷助手</string>
+    <string name="a11y_service_label">VynVoice（灵语）快捷助手</string>
     <string name="a11y_service_desc">用于监听实体按键手势、自动检测并拦截国产自带语音助手（支持喊唤醒词或长按电源键转接所选 AI），并在唤起语音模式时自动点进通话入口，自动避让截屏、息屏、锁屏、相机与通话，绝不收集或上传隐私内容。</string>
     <string name="shortcut_voice_short">唤起首选 AI</string>
     <string name="shortcut_voice_long">唤起当前默认 AI 助手</string>

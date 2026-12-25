@@ -4,22 +4,52 @@ set -euo pipefail
 PROJ="$(cd "$(dirname "$0")" && pwd)"
 export LANG=C.UTF-8
 export LC_ALL=C.UTF-8
+
+# 自动发现 Android SDK（兼容 GitHub Actions 与本地 Linux 环境）
+SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+if [ -z "$SDK_ROOT" ]; then
+  for candidate in /usr/local/lib/android/sdk /opt/android-sdk /root/android-sdk "$HOME/Android/Sdk"; do
+    if [ -d "$candidate" ]; then
+      SDK_ROOT="$candidate"
+      break
+    fi
+  done
+fi
+
+BUILD_TOOLS_DIR=""
+if [ -n "$SDK_ROOT" ] && [ -d "$SDK_ROOT/build-tools" ]; then
+  BUILD_TOOLS_DIR="$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1 || true)"
+fi
+
+if [ -n "$BUILD_TOOLS_DIR" ]; then
+  export PATH="$BUILD_TOOLS_DIR:$PATH"
+fi
 export PATH="/root/android-sdk:/usr/local/bin:$PATH"
 
-AAPT2="${AAPT2:-$( [ -x /root/android-sdk/aapt2 ] && echo /root/android-sdk/aapt2 || command -v aapt2 )}"
-ANDROID_JAR="${ANDROID_JAR:-/root/android-sdk/platforms/android-35/android.jar}"
-if [ ! -f "$ANDROID_JAR" ]; then
-  ANDROID_JAR="$(find /root /opt /usr -name 'android.jar' 2>/dev/null | head -n 1 || true)"
+AAPT2="${AAPT2:-$(command -v aapt2 || true)}"
+D8="${D8:-$(command -v d8 || true)}"
+APKSIGNER="${APKSIGNER:-$(command -v apksigner || true)}"
+
+if [ -z "$AAPT2" ] || [ -z "$D8" ] || [ -z "$APKSIGNER" ]; then
+  echo "ERROR: Android build-tools (aapt2/d8/apksigner) not found. SDK_ROOT=$SDK_ROOT" >&2
+  exit 1
 fi
-if [ ! -f "$ANDROID_JAR" ]; then
+
+ANDROID_JAR="${ANDROID_JAR:-}"
+if [ -z "$ANDROID_JAR" ] && [ -n "$SDK_ROOT" ] && [ -f "$SDK_ROOT/platforms/android-35/android.jar" ]; then
+  ANDROID_JAR="$SDK_ROOT/platforms/android-35/android.jar"
+fi
+if [ -z "$ANDROID_JAR" ] || [ ! -f "$ANDROID_JAR" ]; then
+  ANDROID_JAR="$(find "${SDK_ROOT:-/usr/local/lib/android/sdk}" /root /opt /usr -name 'android.jar' 2>/dev/null | sort -V | tail -n 1 || true)"
+fi
+if [ -z "$ANDROID_JAR" ] || [ ! -f "$ANDROID_JAR" ]; then
   echo "ERROR: android.jar not found" >&2
   exit 1
 fi
 
-WORK="/tmp/gvoice-air-build"
-KEYSTORE="$PROJ/scripts/gvoice-air.jks"
-VER_NAME="$(python3 -c "import re, pathlib; s=pathlib.Path('$PROJ/AndroidManifest.xml').read_text(); print(re.search(r'versionName=\"([^\"]+)\"', s).group(1))")"
-OUT_APK="$PROJ/dist/GVoice-Air-${VER_NAME}.apk"
+WORK="/tmp/vynvoice-build"
+VER_NAME="$(python3 -c "import re, pathlib; s=pathlib.Path('$PROJ/AndroidManifest.xml').read_text(encoding='utf-8'); print(re.search(r'versionName=\"([^\"]+)\"', s).group(1))")"
+OUT_APK="$PROJ/dist/VynVoice-${VER_NAME}.apk"
 
 rm -rf "$WORK"
 mkdir -p "$WORK/res_clean" "$WORK/compiled_res" "$WORK/gen" "$WORK/src_work" "$WORK/classes" "$WORK/dex" "$PROJ/dist" "$PROJ/scripts"
@@ -60,7 +90,7 @@ javac -source 11 -target 11 -encoding UTF-8 \
 
 # 3. D8 打包 DEX
 find "$WORK/classes" -name "*.class" > "$WORK/classes.list"
-d8 --min-api 26 --lib "$ANDROID_JAR" --output "$WORK/dex" @"$WORK/classes.list"
+"$D8" --min-api 26 --lib "$ANDROID_JAR" --output "$WORK/dex" @"$WORK/classes.list"
 
 # 4. 合入 classes.dex 并确保 resources.arsc 未压缩且 4 字节对齐
 python3 - "$WORK/unsigned.apk" "$WORK/dex/classes.dex" "$WORK/aligned.apk" <<'PY'
@@ -101,27 +131,39 @@ with zipfile.ZipFile(out_apk, 'r') as zchk:
         print(f"Verified resources.arsc: STORED, 4-byte aligned (offset={off})")
 PY
 
-# 5. 生成专用签名密钥（如不存在）
+# 5. APK 签名证书（优先使用 CI / 环境变量注入的独立正式签名证书；本地调试缺省生成 dev 证书）
+KEYSTORE="${VYNVOICE_KEYSTORE_PATH:-$PROJ/scripts/vynvoice-dev.jks}"
+KS_PASS="${VYNVOICE_KEYSTORE_PASSWORD:-vynvoicedevpass}"
+KEY_PASS="${VYNVOICE_KEY_PASSWORD:-$KS_PASS}"
+KEY_ALIAS="${VYNVOICE_KEY_ALIAS:-vynvoice}"
+
+if [ "${REQUIRE_RELEASE_KEYSTORE:-0}" = "1" ] && [ ! -f "$KEYSTORE" ]; then
+  echo "ERROR: Release keystore is required but missing at $KEYSTORE" >&2
+  exit 1
+fi
+
 if [ ! -f "$KEYSTORE" ]; then
+  echo "Generating local dev signing keystore at $KEYSTORE ..."
   keytool -genkeypair -v \
     -keystore "$KEYSTORE" \
-    -storepass gvoiceairpass \
-    -keypass gvoiceairpass \
-    -alias gvoiceair \
+    -storetype PKCS12 \
+    -storepass "$KS_PASS" \
+    -keypass "$KEY_PASS" \
+    -alias "$KEY_ALIAS" \
     -keyalg RSA -keysize 2048 -validity 10000 \
-    -dname "CN=GVoice Air, OU=Dev, O=KeYanken, L=Local, S=Local, C=CN"
+    -dname "CN=VynVoice, OU=Release, O=Lcy040109, L=Local, S=Local, C=CN"
 fi
 
 # 6. v1+v2+v3 签名并校验
-apksigner sign \
+"$APKSIGNER" sign \
   --ks "$KEYSTORE" \
-  --ks-pass pass:gvoiceairpass \
-  --key-pass pass:gvoiceairpass \
-  --ks-key-alias gvoiceair \
+  --ks-pass "pass:$KS_PASS" \
+  --key-pass "pass:$KEY_PASS" \
+  --ks-key-alias "$KEY_ALIAS" \
   --out "$WORK/signed.apk" \
   "$WORK/aligned.apk"
 
-apksigner verify --verbose "$WORK/signed.apk"
+"$APKSIGNER" verify --verbose "$WORK/signed.apk"
 cp "$WORK/signed.apk" "$OUT_APK"
 ls -lh "$OUT_APK"
 sha256sum "$OUT_APK"

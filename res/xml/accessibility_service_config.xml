@@ -8,4 +8,4 @@
     android:description="@string/a11y_service_desc"
     android:isAccessibilityTool="true"
     android:notificationTimeout="25"
-    android:settingsActivity="com.gvoice.air.MainActivity" />
+    android:settingsActivity="com.vynvoice.app.MainActivity" />

@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.GVoiceAir" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+    <style name="Theme.VynVoice" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar">
         <item name="android:windowBackground">#EFF3FB</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 
-    <style name="Theme.GVoiceAir.Translucent" parent="@android:style/Theme.Translucent.NoTitleBar">
+    <style name="Theme.VynVoice.Translucent" parent="@android:style/Theme.Translucent.NoTitleBar">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowNoTitle">true</item>

@@ -1,0 +1,13 @@
+{
+  "app_name": "VynVoice（灵语）",
+  "en_name": "VynVoice",
+  "zh_name": "灵语",
+  "package_name": "com.vynvoice.app",
+  "apk_prefix": "VynVoice",
+  "github_owner": "Lcy040109",
+  "github_repo": "VynVoice",
+  "upstream_owner": "ken-0819",
+  "upstream_repo": "GVoice-Air",
+  "license": "Apache-2.0",
+  "splash_bg_hex": "#05012B"
+}

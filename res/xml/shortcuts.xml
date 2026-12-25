@@ -7,9 +7,9 @@
         android:shortcutLongLabel="@string/shortcut_voice_long"
         android:shortcutShortLabel="@string/shortcut_voice_short">
         <intent
-            android:action="com.gvoice.air.ACTION_TRIGGER_VOICE"
-            android:targetClass="com.gvoice.air.QuickTriggerActivity"
-            android:targetPackage="com.gvoice.air" />
+            android:action="com.vynvoice.app.ACTION_TRIGGER_VOICE"
+            android:targetClass="com.vynvoice.app.QuickTriggerActivity"
+            android:targetPackage="com.vynvoice.app" />
     </shortcut>
     <shortcut
         android:enabled="true"
@@ -18,8 +18,8 @@
         android:shortcutLongLabel="@string/shortcut_cts_long"
         android:shortcutShortLabel="@string/shortcut_cts_short">
         <intent
-            android:action="com.gvoice.air.ACTION_TRIGGER_CTS"
-            android:targetClass="com.gvoice.air.QuickTriggerActivity"
-            android:targetPackage="com.gvoice.air" />
+            android:action="com.vynvoice.app.ACTION_TRIGGER_CTS"
+            android:targetClass="com.vynvoice.app.QuickTriggerActivity"
+            android:targetPackage="com.vynvoice.app" />
     </shortcut>
 </shortcuts>

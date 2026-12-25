@@ -1,0 +1,292 @@
+name: Auto Sync Upstream & Release
+
+on:
+  schedule:
+    # 每隔 6 小时自动检查上游仓库 ken-0819/GVoice-Air 更新
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      force_sync:
+        description: '强制重新同步当前上游最新版本（跳过已同步版本检查）'
+        required: false
+        type: boolean
+        default: false
+      target_tag:
+        description: '指定同步的上游 Tag（留空则自动获取上游最新 Release）'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: sync-upstream-vynvoice
+  cancel-in-progress: false
+
+jobs:
+  sync-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout VynVoice repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check upstream latest release
+        id: upstream
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          UPSTREAM_REPO="ken-0819/GVoice-Air"
+          TARGET_TAG="${{ inputs.target_tag }}"
+
+          if [ -n "$TARGET_TAG" ]; then
+            REL_JSON="$(gh api "repos/${UPSTREAM_REPO}/releases/tags/${TARGET_TAG}")"
+          else
+            REL_JSON="$(gh api "repos/${UPSTREAM_REPO}/releases/latest")"
+          fi
+
+          UPSTREAM_TAG="$(echo "$REL_JSON" | python3 -c "import sys, json; print(json.load(sys.stdin)['tag_name'])")"
+          UPSTREAM_BODY="$(echo "$REL_JSON" | python3 -c "import sys, json; print(json.load(sys.stdin).get('body') or '')")"
+
+          # 解析 Tag 对应的精确 Commit SHA（兼容轻量标签与附注标签）
+          REF_JSON="$(gh api "repos/${UPSTREAM_REPO}/git/ref/tags/${UPSTREAM_TAG}")"
+          OBJ_TYPE="$(echo "$REF_JSON" | python3 -c "import sys, json; print(json.load(sys.stdin)['object']['type'])")"
+          OBJ_SHA="$(echo "$REF_JSON" | python3 -c "import sys, json; print(json.load(sys.stdin)['object']['sha'])")"
+          if [ "$OBJ_TYPE" = "tag" ]; then
+            UPSTREAM_SHA="$(gh api "repos/${UPSTREAM_REPO}/git/tags/${OBJ_SHA}" --jq '.object.sha')"
+          else
+            UPSTREAM_SHA="$OBJ_SHA"
+          fi
+
+          LOCAL_TAG=""
+          LOCAL_SHA=""
+          if [ -f branding/sync-state.json ]; then
+            LOCAL_TAG="$(python3 -c "import json, pathlib; d=json.loads(pathlib.Path('branding/sync-state.json').read_text(encoding='utf-8')); print(d.get('upstream_tag',''))")"
+            LOCAL_SHA="$(python3 -c "import json, pathlib; d=json.loads(pathlib.Path('branding/sync-state.json').read_text(encoding='utf-8')); print(d.get('upstream_commit',''))")"
+          fi
+
+          RELEASE_EXISTS="false"
+          if gh release view "$UPSTREAM_TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            RELEASE_EXISTS="true"
+          fi
+
+          NEED_SYNC="true"
+          if [ "${{ inputs.force_sync }}" != "true" ] && [ "$UPSTREAM_TAG" = "$LOCAL_TAG" ] && [ "$UPSTREAM_SHA" = "$LOCAL_SHA" ] && [ "$RELEASE_EXISTS" = "true" ]; then
+            NEED_SYNC="false"
+          fi
+
+          echo "Upstream latest: tag=${UPSTREAM_TAG}, commit=${UPSTREAM_SHA}"
+          echo "Local state:     tag=${LOCAL_TAG}, commit=${LOCAL_SHA}, release_exists=${RELEASE_EXISTS}"
+          echo "Need sync:       ${NEED_SYNC}"
+
+          printf '%s\n' "$UPSTREAM_BODY" > /tmp/upstream-body.md
+          echo "tag=${UPSTREAM_TAG}" >> "$GITHUB_OUTPUT"
+          echo "sha=${UPSTREAM_SHA}" >> "$GITHUB_OUTPUT"
+          echo "need_sync=${NEED_SYNC}" >> "$GITHUB_OUTPUT"
+          echo "release_exists=${RELEASE_EXISTS}" >> "$GITHUB_OUTPUT"
+
+      - name: Setup JDK 17
+        if: steps.upstream.outputs.need_sync == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Ensure Android SDK Platform 35 & Build-Tools
+        if: steps.upstream.outputs.need_sync == 'true'
+        run: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER=""
+          for p in "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "$SDK_ROOT/tools/bin/sdkmanager"; do
+            if [ -x "$p" ]; then SDKMANAGER="$p"; break; fi
+          done
+          if [ ! -f "$SDK_ROOT/platforms/android-35/android.jar" ] || [ ! -d "$SDK_ROOT/build-tools/35.0.0" ]; then
+            if [ -n "$SDKMANAGER" ]; then
+              yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-35" "build-tools;35.0.0" >/dev/null
+            fi
+          fi
+
+      - name: Sync upstream source & apply VynVoice branding
+        if: steps.upstream.outputs.need_sync == 'true'
+        run: |
+          UPSTREAM_TAG="${{ steps.upstream.outputs.tag }}"
+          rm -rf /tmp/upstream-src
+          git clone --depth 1 --branch "$UPSTREAM_TAG" https://github.com/ken-0819/GVoice-Air.git /tmp/upstream-src
+
+          # 保留 VynVoice 自身目录（.git / .github / branding），完整同步上游最新源码
+          find . -mindepth 1 -maxdepth 1 \
+            ! -name '.git' \
+            ! -name '.github' \
+            ! -name 'branding' \
+            -exec rm -rf {} +
+
+          # 复制上游全部文件（排除 .git 与 .github）
+          (cd /tmp/upstream-src && tar --exclude='.git' --exclude='.github' -cf - .) | tar -xf -
+
+          # 安装 Pillow 并自动重新应用 VynVoice 完整品牌配置
+          python3 -m pip install --quiet --upgrade pillow
+          python3 branding/apply-branding.py
+
+      - name: Build, sign & verify synced APK
+        id: build
+        if: steps.upstream.outputs.need_sync == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "ERROR: KEYSTORE_BASE64 secret is missing! Halting release." >&2
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > /tmp/vynvoice-release.p12
+          keytool -list -keystore /tmp/vynvoice-release.p12 -storepass "$KEYSTORE_PASSWORD" -alias "${KEY_ALIAS:-vynvoice}" >/dev/null
+
+          export VYNVOICE_KEYSTORE_PATH="/tmp/vynvoice-release.p12"
+          export VYNVOICE_KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD"
+          export VYNVOICE_KEY_ALIAS="${KEY_ALIAS:-vynvoice}"
+          export VYNVOICE_KEY_PASSWORD="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+          export REQUIRE_RELEASE_KEYSTORE="1"
+
+          chmod +x build.sh
+          bash build.sh
+
+          VER_NAME="$(python3 -c "import re, pathlib; s=pathlib.Path('AndroidManifest.xml').read_text(encoding='utf-8'); print(re.search(r'versionName=\"([^\"]+)\"', s).group(1))")"
+          VER_CODE="$(python3 -c "import re, pathlib; s=pathlib.Path('AndroidManifest.xml').read_text(encoding='utf-8'); print(re.search(r'versionCode=\"([^\"]+)\"', s).group(1))")"
+          APK_PATH="dist/VynVoice-${VER_NAME}.apk"
+
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          AAPT2="$(find "$SDK_ROOT/build-tools" -name aapt2 | sort -V | tail -n 1)"
+          BADGING="$("$AAPT2" dump badging "$APK_PATH")"
+          echo "$BADGING" | head -n 10
+
+          echo "$BADGING" | grep -q "package: name='com.vynvoice.app'" || { echo "ERROR: Package name mismatch!" >&2; exit 1; }
+          echo "$BADGING" | grep -q "versionName='${VER_NAME}'" || { echo "ERROR: versionName mismatch!" >&2; exit 1; }
+          echo "$BADGING" | grep -q "application-label:'VynVoice（灵语）'" || { echo "ERROR: app label mismatch!" >&2; exit 1; }
+
+          SHA256="$(sha256sum "$APK_PATH" | awk '{print $1}')"
+          MD5="$(md5sum "$APK_PATH" | awk '{print $1}')"
+          echo "${SHA256}  VynVoice-${VER_NAME}.apk" > "${APK_PATH}.sha256"
+
+          echo "ver_name=$VER_NAME" >> "$GITHUB_OUTPUT"
+          echo "ver_code=$VER_CODE" >> "$GITHUB_OUTPUT"
+          echo "apk_path=$APK_PATH" >> "$GITHUB_OUTPUT"
+          echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
+          echo "md5=$MD5" >> "$GITHUB_OUTPUT"
+
+      - name: Commit synced source, tag & publish GitHub Release
+        if: steps.upstream.outputs.need_sync == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          UPSTREAM_TAG="${{ steps.upstream.outputs.tag }}"
+          UPSTREAM_SHA="${{ steps.upstream.outputs.sha }}"
+          VER_NAME="${{ steps.build.outputs.ver_name }}"
+          VER_CODE="${{ steps.build.outputs.ver_code }}"
+          APK_PATH="${{ steps.build.outputs.apk_path }}"
+
+          python3 - "$UPSTREAM_TAG" "$UPSTREAM_SHA" "$VER_NAME" "$VER_CODE" <<'PY'
+import datetime, json, pathlib, sys
+tag, sha, ver_name, ver_code = sys.argv[1:5]
+state = {
+    "upstream_repo": "ken-0819/GVoice-Air",
+    "upstream_tag": tag,
+    "upstream_commit": sha,
+    "version_name": ver_name,
+    "version_code": int(ver_code),
+    "synced_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+}
+pathlib.Path("branding/sync-state.json").write_text(
+    json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+)
+PY
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "sync(${UPSTREAM_TAG}): sync upstream GVoice-Air ${UPSTREAM_TAG} & apply VynVoice branding"
+            git push origin main
+          fi
+
+          if ! git rev-parse -q --verify "refs/tags/${UPSTREAM_TAG}" >/dev/null; then
+            git tag -a "${UPSTREAM_TAG}" -m "VynVoice（灵语） ${UPSTREAM_TAG} (synced from ken-0819/GVoice-Air ${UPSTREAM_TAG})"
+            git push origin "${UPSTREAM_TAG}"
+          fi
+
+          # 防止重复发布 Release
+          if gh release view "${UPSTREAM_TAG}" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "Release ${UPSTREAM_TAG} already exists. Skipping duplicate release creation."
+            exit 0
+          fi
+
+          UPSTREAM_NOTES="$(cat /tmp/upstream-body.md)"
+          if [ -z "$UPSTREAM_NOTES" ]; then
+            UPSTREAM_NOTES="本次版本完整同步上游 \`ken-0819/GVoice-Air\` (${UPSTREAM_TAG}) 源码与全部功能修复。"
+          fi
+
+          cat > /tmp/release-notes.md <<EOF
+## VynVoice（灵语） ${UPSTREAM_TAG}
+
+> 本版本由自动同步工作流基于上游开源项目 [ken-0819/GVoice-Air](https://github.com/ken-0819/GVoice-Air/releases/tag/${UPSTREAM_TAG})（Apache-2.0）同步构建，版本号与全部功能逻辑均与上游保持完全一致。
+
+### VynVoice 品牌化调整说明
+- **应用名称**：统一为 **VynVoice（灵语）**
+- **独立包名**：\`com.vynvoice.app\`（完整迁移组件、快捷方式、无障碍服务与 Shizuku Provider 授权）
+- **品牌图标与视觉资源**：使用 VynVoice 正式 Logo 自动生成全分辨率桌面图标、自适应图标、圆形图标、Android 12+ 启动页 Logo 及应用内品牌图标
+- **发布与更新渠道**：内置检查更新与问题反馈迁移至 \`github.com/Lcy040109/VynVoice\`
+- **签名证书**：采用 VynVoice 独立发布签名证书（v1+v2+v3 全校验）
+- **开源合规**：完整保留 Apache-2.0 许可证、上游版权声明及第三方开源组件许可（见 \`LICENSE\` 与 \`NOTICE\`）
+
+---
+
+### 上游更新日志（ken-0819/GVoice-Air ${UPSTREAM_TAG}）
+
+${UPSTREAM_NOTES}
+
+---
+
+### 安装包校验信息
+- **文件名**：\`VynVoice-${VER_NAME}.apk\`
+- **包名**：\`com.vynvoice.app\`
+- **版本**：\`v${VER_NAME}\` (versionCode \`${VER_CODE}\`)
+- **SHA-256**：\`${{ steps.build.outputs.sha256 }}\`
+- **MD5**：\`${{ steps.build.outputs.md5 }}\`
+EOF
+
+          gh release create "${UPSTREAM_TAG}" \
+            "${APK_PATH}" \
+            "${APK_PATH}.sha256" \
+            --repo "${{ github.repository }}" \
+            --title "VynVoice（灵语） ${UPSTREAM_TAG}" \
+            --notes-file /tmp/release-notes.md
+
+      - name: Cleanup temporary files
+        if: always()
+        run: rm -rf /tmp/vynvoice-release.p12 /tmp/upstream-src /tmp/upstream-body.md /tmp/release-notes.md
+
+      - name: Notify maintainer on sync or build failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          UPSTREAM_TAG="${{ steps.upstream.outputs.tag || 'unknown' }}"
+          TITLE="[同步告警] 上游同步或构建失败 (${UPSTREAM_TAG})"
+          EXISTING="$(gh issue list --repo "${{ github.repository }}" --state open --search "\"${TITLE}\" in:title" --json number --jq '.[0].number // ""' || true)"
+          BODY="自动同步工作流 **Auto Sync Upstream & Release** 在同步上游版本 \`${UPSTREAM_TAG}\` 时发生冲突或构建校验失败，已自动停止发布，未影响现有版本。
+
+- **上游版本**：\`ken-0819/GVoice-Air\` \`${UPSTREAM_TAG}\`
+- **运行日志**：${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+
+请维护者查看日志排查冲突或编译错误，修复后可在 Actions 页面手动触发同步。"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --repo "${{ github.repository }}" --body "$BODY"
+          else
+            gh issue create --repo "${{ github.repository }}" --title "$TITLE" --body "$BODY" --assignee "Lcy040109" || \
+            gh issue create --repo "${{ github.repository }}" --title "$TITLE" --body "$BODY"
+          fi

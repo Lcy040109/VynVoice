@@ -1,0 +1,238 @@
+name: Build, Sign & Release VynVoice APK
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      create_release:
+        description: '构建校验通过后自动发布 GitHub Release'
+        required: false
+        type: boolean
+        default: false
+      release_tag:
+        description: '指定 Release Tag（留空则自动使用 AndroidManifest.xml 版本号 vX.Y.Z）'
+        required: false
+        type: string
+        default: ''
+  workflow_call:
+    inputs:
+      create_release:
+        required: false
+        type: boolean
+        default: false
+      release_tag:
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: build-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Ensure Android SDK Platform 35 & Build-Tools
+        run: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "SDK_ROOT=$SDK_ROOT"
+          SDKMANAGER=""
+          for p in "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "$SDK_ROOT/tools/bin/sdkmanager"; do
+            if [ -x "$p" ]; then SDKMANAGER="$p"; break; fi
+          done
+          if [ ! -f "$SDK_ROOT/platforms/android-35/android.jar" ] || [ ! -d "$SDK_ROOT/build-tools/35.0.0" ]; then
+            if [ -n "$SDKMANAGER" ]; then
+              yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-35" "build-tools;35.0.0" >/dev/null
+            fi
+          fi
+          ls -la "$SDK_ROOT/platforms" "$SDK_ROOT/build-tools"
+
+      - name: Validate branding automation script syntax
+        run: |
+          python3 -m py_compile branding/apply-branding.py
+          python3 -c "import json, pathlib; d=json.loads(pathlib.Path('branding/brand-config.json').read_text(encoding='utf-8')); assert d['package_name']=='com.vynvoice.app'"
+
+      - name: Prepare signing keystore from GitHub Secrets
+        id: keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          IS_RELEASE="false"
+          if [[ "${{ github.ref }}" == refs/tags/v* ]] || [ "${{ inputs.create_release }}" = "true" ]; then
+            IS_RELEASE="true"
+          fi
+          echo "is_release=$IS_RELEASE" >> "$GITHUB_OUTPUT"
+
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > /tmp/vynvoice-release.p12
+            keytool -list -keystore /tmp/vynvoice-release.p12 -storepass "$KEYSTORE_PASSWORD" -alias "${KEY_ALIAS:-vynvoice}" >/dev/null
+            echo "Verified release keystore in GitHub Secrets."
+            echo "has_release_ks=true" >> "$GITHUB_OUTPUT"
+          else
+            if [ "$IS_RELEASE" = "true" ]; then
+              echo "ERROR: KEYSTORE_BASE64 secret is missing for release build!" >&2
+              exit 1
+            fi
+            echo "has_release_ks=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build & sign VynVoice APK
+        id: build
+        env:
+          VYNVOICE_KEYSTORE_PATH: ${{ steps.keystore.outputs.has_release_ks == 'true' && '/tmp/vynvoice-release.p12' || '' }}
+          VYNVOICE_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          VYNVOICE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          VYNVOICE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          REQUIRE_RELEASE_KEYSTORE: ${{ steps.keystore.outputs.is_release == 'true' && '1' || '0' }}
+        run: |
+          chmod +x build.sh
+          bash build.sh
+
+          VER_NAME="$(python3 -c "import re, pathlib; s=pathlib.Path('AndroidManifest.xml').read_text(encoding='utf-8'); print(re.search(r'versionName=\"([^\"]+)\"', s).group(1))")"
+          VER_CODE="$(python3 -c "import re, pathlib; s=pathlib.Path('AndroidManifest.xml').read_text(encoding='utf-8'); print(re.search(r'versionCode=\"([^\"]+)\"', s).group(1))")"
+          APK_PATH="dist/VynVoice-${VER_NAME}.apk"
+
+          if [ ! -f "$APK_PATH" ]; then
+            echo "ERROR: Expected APK not found: $APK_PATH" >&2
+            exit 1
+          fi
+
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          AAPT2="$(find "$SDK_ROOT/build-tools" -name aapt2 | sort -V | tail -n 1)"
+          BADGING="$("$AAPT2" dump badging "$APK_PATH")"
+          echo "$BADGING" | head -n 10
+
+          echo "$BADGING" | grep -q "package: name='com.vynvoice.app'" || { echo "ERROR: Package name mismatch!" >&2; exit 1; }
+          echo "$BADGING" | grep -q "versionName='${VER_NAME}'" || { echo "ERROR: versionName mismatch!" >&2; exit 1; }
+          echo "$BADGING" | grep -q "versionCode='${VER_CODE}'" || { echo "ERROR: versionCode mismatch!" >&2; exit 1; }
+          echo "$BADGING" | grep -q "application-label:'VynVoice（灵语）'" || { echo "ERROR: app label mismatch!" >&2; exit 1; }
+
+          SHA256="$(sha256sum "$APK_PATH" | awk '{print $1}')"
+          MD5="$(md5sum "$APK_PATH" | awk '{print $1}')"
+          echo "${SHA256}  VynVoice-${VER_NAME}.apk" > "${APK_PATH}.sha256"
+
+          echo "ver_name=$VER_NAME" >> "$GITHUB_OUTPUT"
+          echo "ver_code=$VER_CODE" >> "$GITHUB_OUTPUT"
+          echo "apk_path=$APK_PATH" >> "$GITHUB_OUTPUT"
+          echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
+          echo "md5=$MD5" >> "$GITHUB_OUTPUT"
+
+      - name: Upload signed APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VynVoice-${{ steps.build.outputs.ver_name }}
+          path: |
+            ${{ steps.build.outputs.apk_path }}
+            ${{ steps.build.outputs.apk_path }}.sha256
+          retention-days: 30
+
+      - name: Publish GitHub Release (idempotent)
+        if: steps.keystore.outputs.is_release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VER_NAME="${{ steps.build.outputs.ver_name }}"
+          TAG="${{ inputs.release_tag }}"
+          if [ -z "$TAG" ]; then
+            if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+              TAG="${GITHUB_REF_NAME}"
+            else
+              TAG="v${VER_NAME}"
+            fi
+          fi
+
+          # 防止重复发布
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "Release $TAG already exists on ${{ github.repository }}. Skipping duplicate release."
+            exit 0
+          fi
+
+          # 同步上游对应版本的更新日志
+          UPSTREAM_NOTES="$(gh api "repos/ken-0819/GVoice-Air/releases/tags/${TAG}" --jq '.body // ""' 2>/dev/null || true)"
+          if [ -z "$UPSTREAM_NOTES" ]; then
+            UPSTREAM_NOTES="本次版本完整同步上游 \`ken-0819/GVoice-Air\` (${TAG}) 源码与全部功能修复。"
+          fi
+
+          cat > /tmp/release-notes.md <<EOF
+## VynVoice（灵语） ${TAG}
+
+> 本版本基于上游开源项目 [ken-0819/GVoice-Air](https://github.com/ken-0819/GVoice-Air/releases/tag/${TAG})（Apache-2.0）自动同步构建，版本号与全部功能逻辑均与上游保持完全一致。
+
+### VynVoice 品牌化调整说明
+- **应用名称**：统一为 **VynVoice（灵语）**
+- **独立包名**：\`com.vynvoice.app\`（完整迁移组件、快捷方式、无障碍服务与 Shizuku Provider 授权）
+- **品牌图标与视觉资源**：使用 VynVoice 正式 Logo 自动生成全分辨率桌面图标、自适应图标、圆形图标、Android 12+ 启动页 Logo 及应用内品牌图标
+- **发布与更新渠道**：内置检查更新与问题反馈迁移至 \`github.com/Lcy040109/VynVoice\`
+- **签名证书**：采用 VynVoice 独立发布签名证书（v1+v2+v3 全校验）
+- **开源合规**：完整保留 Apache-2.0 许可证、上游版权声明及第三方开源组件许可（见 \`LICENSE\` 与 \`NOTICE\`）
+
+---
+
+### 上游更新日志（ken-0819/GVoice-Air ${TAG}）
+
+${UPSTREAM_NOTES}
+
+---
+
+### 安装包校验信息
+- **文件名**：\`VynVoice-${VER_NAME}.apk\`
+- **包名**：\`com.vynvoice.app\`
+- **版本**：\`v${VER_NAME}\` (versionCode \`${{ steps.build.outputs.ver_code }}\`)
+- **SHA-256**：\`${{ steps.build.outputs.sha256 }}\`
+- **MD5**：\`${{ steps.build.outputs.md5 }}\`
+EOF
+
+          gh release create "$TAG" \
+            "${{ steps.build.outputs.apk_path }}" \
+            "${{ steps.build.outputs.apk_path }}.sha256" \
+            --repo "${{ github.repository }}" \
+            --title "VynVoice（灵语） ${TAG}" \
+            --notes-file /tmp/release-notes.md
+
+      - name: Cleanup temporary keystore
+        if: always()
+        run: rm -f /tmp/vynvoice-release.p12 /tmp/release-notes.md
+
+      - name: Notify maintainer on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TITLE="[构建告警] VynVoice 构建或发布失败 (${GITHUB_REF_NAME})"
+          EXISTING="$(gh issue list --repo "${{ github.repository }}" --state open --search "\"${TITLE}\" in:title" --json number --jq '.[0].number // ""' || true)"
+          BODY="工作流 **Build, Sign & Release VynVoice APK** 执行失败，已自动停止发布。
+
+- **分支 / Tag**：\`${GITHUB_REF_NAME}\`
+- **提交**：\`${GITHUB_SHA}\`
+- **运行日志**：${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+
+请维护者检查日志并修复后重新触发构建。"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --repo "${{ github.repository }}" --body "$BODY"
+          else
+            gh issue create --repo "${{ github.repository }}" --title "$TITLE" --body "$BODY" --assignee "Lcy040109" || \
+            gh issue create --repo "${{ github.repository }}" --title "$TITLE" --body "$BODY"
+          fi

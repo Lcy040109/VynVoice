@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.gvoice.air"
+    package="com.vynvoice.app"
     android:versionCode="200"
     android:versionName="2.0.0">
 
@@ -104,16 +104,16 @@
     </queries>
 
     <application
-        android:name="com.gvoice.air.core.GVoiceApp"
+        android:name="com.vynvoice.app.core.GVoiceApp"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.GVoiceAir">
+        android:theme="@style/Theme.VynVoice">
 
         <activity
-            android:name="com.gvoice.air.MainActivity"
+            android:name="com.vynvoice.app.MainActivity"
             android:configChanges="keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|density|fontScale"
             android:exported="true"
             android:label="@string/app_name"
@@ -129,36 +129,36 @@
         </activity>
 
         <activity
-            android:name="com.gvoice.air.QuickTriggerActivity"
+            android:name="com.vynvoice.app.QuickTriggerActivity"
             android:excludeFromRecents="true"
             android:exported="true"
             android:label="@string/shortcut_voice_short"
             android:launchMode="singleInstance"
             android:noHistory="true"
             android:taskAffinity=""
-            android:theme="@style/Theme.GVoiceAir.Translucent">
+            android:theme="@style/Theme.VynVoice.Translucent">
             <intent-filter>
-                <action android:name="com.gvoice.air.ACTION_TRIGGER_VOICE" />
+                <action android:name="com.vynvoice.app.ACTION_TRIGGER_VOICE" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
             <intent-filter>
-                <action android:name="com.gvoice.air.ACTION_TRIGGER_CTS" />
+                <action android:name="com.vynvoice.app.ACTION_TRIGGER_CTS" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
             <intent-filter>
-                <action android:name="com.gvoice.air.ACTION_TRIGGER_TARGET" />
+                <action android:name="com.vynvoice.app.ACTION_TRIGGER_TARGET" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
 
         <activity
-            android:name="com.gvoice.air.CrashActivity"
+            android:name="com.vynvoice.app.CrashActivity"
             android:exported="false"
             android:process=":crash"
-            android:theme="@style/Theme.GVoiceAir" />
+            android:theme="@style/Theme.VynVoice" />
 
         <service
-            android:name="com.gvoice.air.service.VolumeKeyAccessibilityService"
+            android:name="com.vynvoice.app.service.VolumeKeyAccessibilityService"
             android:enabled="true"
             android:exported="true"
             android:label="@string/a11y_service_label"
@@ -172,7 +172,7 @@
         </service>
 
         <service
-            android:name="com.gvoice.air.service.KeepAliveService"
+            android:name="com.vynvoice.app.service.KeepAliveService"
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="specialUse">
@@ -182,7 +182,7 @@
         </service>
 
         <receiver
-            android:name="com.gvoice.air.service.KeepAliveBootReceiver"
+            android:name="com.vynvoice.app.service.KeepAliveBootReceiver"
             android:enabled="true"
             android:exported="true">
             <intent-filter>
@@ -192,7 +192,7 @@
         </receiver>
 
         <service
-            android:name="com.gvoice.air.service.VoiceTileService"
+            android:name="com.vynvoice.app.service.VoiceTileService"
             android:exported="true"
             android:icon="@drawable/ic_tile_voice"
             android:label="@string/tile_voice_label"
@@ -203,8 +203,8 @@
         </service>
 
         <provider
-            android:name="com.gvoice.air.core.GVoiceShizukuProvider"
-            android:authorities="com.gvoice.air.shizuku"
+            android:name="com.vynvoice.app.core.GVoiceShizukuProvider"
+            android:authorities="com.vynvoice.app.shizuku"
             android:enabled="true"
             android:exported="true"
             android:multiprocess="false"

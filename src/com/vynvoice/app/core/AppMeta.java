@@ -1,0 +1,22 @@
+package com.vynvoice.app.core;
+
+/**
+ * VynVoice（灵语） 统一版本、作者与 GitHub 发布通道元信息。
+ */
+public final class AppMeta {
+    public static final String APP_NAME = "VynVoice（灵语）";
+    public static final String PACKAGE_NAME = "com.vynvoice.app";
+    public static final String VERSION_NAME = "2.0.0";
+    public static final int VERSION_CODE = 200;
+    public static final String DOUYIN_ID = "";
+
+    public static final String GITHUB_OWNER = "Lcy040109";
+    public static final String GITHUB_REPO = "VynVoice";
+    public static final String GITHUB_REPO_URL = "https://github.com/" + GITHUB_OWNER + "/" + GITHUB_REPO;
+    public static final String GITHUB_RELEASES_URL = GITHUB_REPO_URL + "/releases";
+    public static final String GITHUB_API_LATEST_RELEASE =
+            "https://api.github.com/repos/" + GITHUB_OWNER + "/" + GITHUB_REPO + "/releases/latest";
+    public static final String GITHUB_WEB_LATEST_RELEASE = GITHUB_RELEASES_URL + "/latest";
+
+    private AppMeta() {}
+}
