@@ -104,7 +104,7 @@
     </queries>
 
     <application
-        android:name="com.vynvoice.app.core.GVoiceApp"
+        android:name="com.vynvoice.app.core.VynVoiceApp"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -203,7 +203,7 @@
         </service>
 
         <provider
-            android:name="com.vynvoice.app.core.GVoiceShizukuProvider"
+            android:name="com.vynvoice.app.core.VynVoiceShizukuProvider"
             android:authorities="com.vynvoice.app.shizuku"
             android:enabled="true"
             android:exported="true"

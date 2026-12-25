@@ -2,14 +2,16 @@
   <img src="docs/vynvoice-logo.png" width="116" alt="VynVoice（灵语）Logo">
 </p>
 <h1 align="center">VynVoice（灵语）</h1>
-<p align="center">VynVoice 灵语｜全品牌 Android（Android 8.0 – 17）多 AI 语音助手快捷唤起与管理工具</p>
+<p align="center">让每一次唤醒，自由选择 · 全品牌 Android（Android 8.0 – 17）多 AI 语音助手快捷唤起与管理工具</p>
 <p align="center">
+  <a href="https://lcy040109.github.io/VynVoice/"><img alt="官方网站" src="https://img.shields.io/badge/Website-VynVoice-6366F1?style=flat-square"></a>
   <a href="https://github.com/Lcy040109/VynVoice/releases/latest"><img alt="最新版本" src="https://img.shields.io/github/v/release/Lcy040109/VynVoice?style=flat-square&amp;color=4F46E5"></a>
   <img alt="Android 8.0 - 17" src="https://img.shields.io/badge/Android-8.0%20--%2017-1E8E3E?style=flat-square">
   <img alt="Package" src="https://img.shields.io/badge/Package-com.vynvoice.app-1A1D26?style=flat-square">
   <a href="LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/License-Apache--2.0-5D6472?style=flat-square"></a>
 </p>
 <p align="center">
+  <a href="https://lcy040109.github.io/VynVoice/"><strong>官方网站</strong></a> ·
   <a href="https://github.com/Lcy040109/VynVoice/releases/download/v{{VERSION}}/VynVoice-{{VERSION}}.apk"><strong>下载 v{{VERSION}} APK</strong></a> ·
   <a href="https://github.com/Lcy040109/VynVoice/releases">全部版本</a> ·
   <a href="https://github.com/Lcy040109/VynVoice/issues">反馈问题</a>
@@ -19,7 +21,7 @@
 
 **VynVoice（灵语）** 是一款面向全品牌 Android（Android 8.0 – 17）的轻量级免 Root / Root 多 AI 语音助手快捷唤起、官方助手拦截与无障碍保活工具。
 
-本项目基于开源项目 [ken-0819/GVoice-Air](https://github.com/ken-0819/GVoice-Air)（Apache-2.0）进行独立品牌化维护，完整保留上游全部核心功能、界面架构与版本号，采用独立包名（`com.vynvoice.app`）、独立签名证书与自动化上游同步发布流程。
+采用纯 Java 原生自绘界面，零第三方 UI 框架依赖，同时支持**免 Root + Shizuku 无线调试**与可选的 **Root 系统层模式**，让你在各大国产与海外 Android 系统上自由唤起首选 AI 语音助手与圈选搜索。
 
 ---
 
@@ -54,7 +56,7 @@
 
 ### 5. 光学玻璃外观与内置自动更新
 - 亮/暗色自适应中性光学玻璃界面，支持「磨砂玻璃」与「液态玻璃」双模式独立调节。
-- 内置 GitHub Releases API + Web 重定向双通道自动检查更新（指向 `Lcy040109/VynVoice`）与实时诊断日志。
+- 内置 GitHub Releases API + Web 重定向双通道自动检查更新与实时诊断日志。
 
 ---
 
@@ -73,7 +75,7 @@
 
 ## 快速上手
 
-1. 前往 [Releases](https://github.com/Lcy040109/VynVoice/releases/latest) 下载最新 `VynVoice-{{VERSION}}.apk` 安装（要求 Android 8.0 / API 26 及以上）。
+1. 前往 [官方网站](https://lcy040109.github.io/VynVoice/) 或 [Releases](https://github.com/Lcy040109/VynVoice/releases/latest) 下载最新 `VynVoice-{{VERSION}}.apk` 安装（要求 Android 8.0 / API 26 及以上）。
 2. **推荐配置（免 Root）**：启动 [Shizuku](https://github.com/RikkaApps/Shizuku)（无线调试），打开 **VynVoice（灵语）** → 切至底部「设置」→ 授权 Shizuku → 点击「Shizuku 设默认助理」与「一键开启无障碍」。
 3. **Android 13 – 17 受限设置提示**：如系统禁止侧载应用开启无障碍，点击「解锁受限设置」进入应用信息页 → 点右上角 `⋮` → 允许受限制的设置，再返回开启无障碍即可。
 4. **防杀保活建议**：在「设置 → 后台隐身与无障碍保活」中开启「后台隐藏卡片」「前台常驻保活服务」与「无障碍掉线自动守护」，并在电池设置中允许应用后台无限制运行。
@@ -85,15 +87,6 @@
 
 - **Android 版本**：Android 8.0（API 26）~ Android 17（API 37）。
 - **主流 ROM 家族**：vivo / iQOO（OriginOS / FuntouchOS）、小米 / Redmi / POCO（HyperOS / MIUI）、OPPO / 一加 / realme（ColorOS / OxygenOS / realme UI）、华为（HarmonyOS / EMUI）、荣耀（MagicOS）、三星（One UI）、魅族（Flyme）、努比亚 / 红魔 / 中兴（MyOS / REDMAGIC OS）、摩托罗拉 / 联想（Hello UI / ZUXOS）、华硕 / ROG（ZenUI / ROG UI）、Nothing OS、索尼 Xperia UI、传音 HiOS / XOS、Google Pixel 及类原生 AOSP。
-
----
-
-## 自动跟随上游更新机制
-
-本仓库内置 GitHub Actions 自动化同步与发布工作流：
-- **定时检查**：每隔 **6 小时**自动检查上游仓库 [`ken-0819/GVoice-Air`](https://github.com/ken-0819/GVoice-Air) 的最新版本；亦支持手动触发同步与构建。
-- **自动化品牌应用**：通过 `branding/apply-branding.py` 自动将 VynVoice（灵语）的名称、包名（`com.vynvoice.app`）、Logo 资源、更新地址与文档重新应用到最新上游源码，版本号始终与上游保持一致。
-- **自动编译、校验与发布**：使用 GitHub Secrets 中托管的独立签名证书编译并校验 APK（`aapt2` + `apksigner verify`），仅在全部校验通过后自动发布 GitHub Release；若出现同步冲突或构建失败则立即停止发布并自动创建告警 Issue 通知维护者。
 
 ---
 
@@ -109,16 +102,16 @@ bash build.sh
 
 - 正式发布构建通过环境变量（GitHub Secrets）注入独立签名证书，私钥永不提交至代码仓库。
 - 本地构建如未指定正式证书，脚本将自动生成本地测试签名密钥（位于 `scripts/vynvoice-dev.jks`，已加入 `.gitignore`）。
-- 签名产物输出至 `dist/VynVoice-<version>.apk`，自动校验 `resources.arsc` 未压缩 4 字节对齐与 v1+v2+v3 签名完整性。
+- 签名产物输出至 `dist/VynVoice-<version>.apk`，自动校验 `resources.arsc` 未压缩 4 字节对齐与 v2/v3 签名完整性。
 
 ---
 
-## 开源协议与致谢
+## 开源协议与第三方组件
 
-本项目遵循 [Apache License 2.0](LICENSE) 开源协议，完整保留上游及第三方开源组件的版权与许可声明（详见 [NOTICE](NOTICE)）：
+本项目基于 [Apache License 2.0](LICENSE) 开源，完全免费使用。
 
-- 上游项目：[ken-0819 / GVoice-Air](https://github.com/ken-0819/GVoice-Air)（Apache License 2.0，Copyright 2026 ken-0819 / KeYanken）
+项目集成了以下开源组件（完整许可与版权声明见 [NOTICE](NOTICE)）：
 - [RikkaApps / Shizuku-API](https://github.com/RikkaApps/Shizuku-API)（MIT License）
 - [LSPosed / AndroidHiddenApiBypass](https://github.com/LSPosed/AndroidHiddenApiBypass)（Apache License 2.0）
 
-> 声明：本工具仅用于合法的系统快捷唤起与辅助操作，请遵循各平台与 AI 服务的使用条款；软件按“原样”提供，作者不对因系统策略更新或第三方应用变动导致的功能差异承担责任。
+> 声明：本工具仅用于合法的系统快捷唤起与辅助操作，请遵循各平台与 AI 服务的使用条款；软件按“原样”提供，不对因系统策略更新或第三方应用变动导致的功能差异承担责任。

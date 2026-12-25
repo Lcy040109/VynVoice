@@ -8,7 +8,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import rikka.shizuku.ShizukuProvider;
 
-public class GVoiceShizukuProvider extends ShizukuProvider {
+public class VynVoiceShizukuProvider extends ShizukuProvider {
     private static final ExecutorService AUTO_RESTORE_EXEC = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "vynvoice-shizuku-restore");
         t.setDaemon(true);

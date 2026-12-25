@@ -4,12 +4,14 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - 'website/**'
     tags:
       - 'v*'
   workflow_dispatch:
     inputs:
       create_release:
-        description: '构建校验通过后自动发布 GitHub Release'
+        description: '构建校验通过后自动发布或更新 GitHub Release'
         required: false
         type: boolean
         default: false
@@ -18,6 +20,11 @@ on:
         required: false
         type: string
         default: ''
+      overwrite_release:
+        description: '若对应 Tag 的 Release 已存在，覆盖更新安装包与发布说明'
+        required: false
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       create_release:
@@ -32,6 +39,7 @@ on:
 permissions:
   contents: write
   issues: write
+  actions: write
 
 concurrency:
   group: build-release-${{ github.ref }}
@@ -55,7 +63,6 @@ jobs:
       - name: Ensure Android SDK Platform 35 & Build-Tools
         run: |
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
-          echo "SDK_ROOT=$SDK_ROOT"
           SDKMANAGER=""
           for p in "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "$SDK_ROOT/tools/bin/sdkmanager"; do
             if [ -x "$p" ]; then SDKMANAGER="$p"; break; fi
@@ -65,7 +72,6 @@ jobs:
               yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-35" "build-tools;35.0.0" >/dev/null
             fi
           fi
-          ls -la "$SDK_ROOT/platforms" "$SDK_ROOT/build-tools"
 
       - name: Validate branding automation script syntax
         run: |
@@ -132,11 +138,13 @@ jobs:
 
           SHA256="$(sha256sum "$APK_PATH" | awk '{print $1}')"
           MD5="$(md5sum "$APK_PATH" | awk '{print $1}')"
+          APK_BYTES="$(stat -c%s "$APK_PATH")"
           echo "${SHA256}  VynVoice-${VER_NAME}.apk" > "${APK_PATH}.sha256"
 
           echo "ver_name=$VER_NAME" >> "$GITHUB_OUTPUT"
           echo "ver_code=$VER_CODE" >> "$GITHUB_OUTPUT"
           echo "apk_path=$APK_PATH" >> "$GITHUB_OUTPUT"
+          echo "apk_bytes=$APK_BYTES" >> "$GITHUB_OUTPUT"
           echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
           echo "md5=$MD5" >> "$GITHUB_OUTPUT"
 
@@ -155,6 +163,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VER_NAME="${{ steps.build.outputs.ver_name }}"
+          VER_CODE="${{ steps.build.outputs.ver_code }}"
+          APK_PATH="${{ steps.build.outputs.apk_path }}"
+          APK_BYTES="${{ steps.build.outputs.apk_bytes }}"
+          SHA256="${{ steps.build.outputs.sha256 }}"
+          MD5="${{ steps.build.outputs.md5 }}"
+          OVERWRITE="${{ inputs.overwrite_release }}"
+
           TAG="${{ inputs.release_tag }}"
           if [ -z "$TAG" ]; then
             if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
@@ -164,53 +179,76 @@ jobs:
             fi
           fi
 
-          # 防止重复发布
+          EXISTS="false"
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
-            echo "Release $TAG already exists on ${{ github.repository }}. Skipping duplicate release."
-            exit 0
+            EXISTS="true"
+            if [ "$OVERWRITE" != "true" ]; then
+              echo "Release $TAG already exists on ${{ github.repository }}. Skipping duplicate release."
+              exit 0
+            fi
           fi
 
-          # 同步上游对应版本的更新日志
-          UPSTREAM_NOTES="$(gh api "repos/ken-0819/GVoice-Air/releases/tags/${TAG}" --jq '.body // ""' 2>/dev/null || true)"
-          if [ -z "$UPSTREAM_NOTES" ]; then
-            UPSTREAM_NOTES="本次版本完整同步上游 \`ken-0819/GVoice-Air\` (${TAG}) 源码与全部功能修复。"
+          RAW_NOTES="$(gh api "repos/ken-0819/GVoice-Air/releases/tags/${TAG}" --jq '.body // ""' 2>/dev/null || true)"
+          CLEAN_NOTES="$(python3 - "$RAW_NOTES" <<'PY'
+          import re, sys
+          raw = sys.argv[1]
+          # 截断原安装包校验段，并清理所有旧品牌字样
+          raw = re.split(r'(?m)^#{2,3}\s*安装包校验.*$', raw)[0].strip()
+          for o, n in [
+              ("https://github.com/ken-0819/GVoice-Air", "https://github.com/Lcy040109/VynVoice"),
+              ("github.com/ken-0819/GVoice-Air", "github.com/Lcy040109/VynVoice"),
+              ("ken-0819/GVoice-Air", "Lcy040109/VynVoice"),
+              ("GVoice Air", "VynVoice（灵语）"),
+              ("GVoice-Air", "VynVoice"),
+              ("GVoiceShizukuProvider", "VynVoiceShizukuProvider"),
+              ("GVoiceApp", "VynVoiceApp"),
+          ]:
+              raw = raw.replace(o, n)
+          print(raw.strip())
+          PY
+          )"
+
+          if [ -z "$CLEAN_NOTES" ]; then
+            CLEAN_NOTES="- 性能优化与稳定性修复。"
           fi
 
           cat > /tmp/release-notes.md <<EOF
           ## VynVoice（灵语） ${TAG}
 
-          > 本版本基于上游开源项目 [ken-0819/GVoice-Air](https://github.com/ken-0819/GVoice-Air/releases/tag/${TAG})（Apache-2.0）自动同步构建，版本号与全部功能逻辑均与上游保持完全一致。
-
-          ### VynVoice 品牌化调整说明
-          - **应用名称**：统一为 **VynVoice（灵语）**
-          - **独立包名**：\`com.vynvoice.app\`（完整迁移组件、快捷方式、无障碍服务与 Shizuku Provider 授权）
-          - **品牌图标与视觉资源**：使用 VynVoice 正式 Logo 自动生成全分辨率桌面图标、自适应图标、圆形图标、Android 12+ 启动页 Logo 及应用内品牌图标
-          - **发布与更新渠道**：内置检查更新与问题反馈迁移至 \`github.com/Lcy040109/VynVoice\`
-          - **签名证书**：采用 VynVoice 独立发布签名证书（v1+v2+v3 全校验）
-          - **开源合规**：完整保留 Apache-2.0 许可证、上游版权声明及第三方开源组件许可（见 \`LICENSE\` 与 \`NOTICE\`）
+          ${CLEAN_NOTES}
 
           ---
 
-          ### 上游更新日志（ken-0819/GVoice-Air ${TAG}）
-
-          ${UPSTREAM_NOTES}
-
-          ---
-
-          ### 安装包校验信息
-          - **文件名**：\`VynVoice-${VER_NAME}.apk\`
+          ### 安装包信息
+          - **文件名**：\`VynVoice-${VER_NAME}.apk\`（\`${APK_BYTES}\` Bytes，APK Signature Scheme v2 + v3）
           - **包名**：\`com.vynvoice.app\`
-          - **版本**：\`v${VER_NAME}\` (versionCode \`${{ steps.build.outputs.ver_code }}\`)
-          - **SHA-256**：\`${{ steps.build.outputs.sha256 }}\`
-          - **MD5**：\`${{ steps.build.outputs.md5 }}\`
+          - **版本**：\`v${VER_NAME}\` (versionCode \`${VER_CODE}\`)
+          - **SHA-256**：\`${SHA256}\`
+          - **MD5**：\`${MD5}\`
+          - **官方网站**：https://lcy040109.github.io/VynVoice/
           EOF
 
-          gh release create "$TAG" \
-            "${{ steps.build.outputs.apk_path }}" \
-            "${{ steps.build.outputs.apk_path }}.sha256" \
-            --repo "${{ github.repository }}" \
-            --title "VynVoice（灵语） ${TAG}" \
-            --notes-file /tmp/release-notes.md
+          if [ "$EXISTS" = "true" ]; then
+            gh release upload "$TAG" \
+              "${APK_PATH}" \
+              "${APK_PATH}.sha256" \
+              --repo "${{ github.repository }}" \
+              --clobber
+            gh release edit "$TAG" \
+              --repo "${{ github.repository }}" \
+              --title "VynVoice（灵语） ${TAG}" \
+              --notes-file /tmp/release-notes.md
+          else
+            gh release create "$TAG" \
+              "${APK_PATH}" \
+              "${APK_PATH}.sha256" \
+              --repo "${{ github.repository }}" \
+              --title "VynVoice（灵语） ${TAG}" \
+              --notes-file /tmp/release-notes.md
+          fi
+
+          # 联动刷新官网（若工作流已存在）
+          gh workflow run deploy-website.yml --repo "${{ github.repository }}" 2>/dev/null || true
 
       - name: Cleanup temporary keystore
         if: always()

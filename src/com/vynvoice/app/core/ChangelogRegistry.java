@@ -79,7 +79,7 @@ public final class ChangelogRegistry {
                     "国产语音助手唤醒自动拦截 · Grok 精准路由与语音直达",
                     Arrays.asList(
                             "新增「语音唤醒 · 国产助手自动拦截」并提升至功能页核心位：喊本机自带唤醒词（小V小V / 小爱同学 / 小布小布 / 你好YOYO / 小艺小艺等）或长按电源键时，通过悬浮语音窗口深度扫描（TYPE_WINDOWS_CHANGED + InteractiveWindows）自动检测并拦截国产助手，瞬时音频焦点脉冲 + Shizuku/Root 强力释麦后无缝转接所选 AI，无需再依赖音量键。",
-                            "彻底修复选中 Grok 时误调用 Google 语音的问题：修正桌面快捷入口（QuickTriggerActivity）、Root 默认助理写入（RootSystemPatcher）与 Shizuku 自动恢复（GVoiceShizukuProvider）对第三方 AI 的硬编码覆盖，新增「Grok 语音对话」多级直达引擎并保留「Grok」主界面快捷入口。"
+                            "彻底修复选中 Grok 时误调用 Google 语音的问题：修正桌面快捷入口（QuickTriggerActivity）、Root 默认助理写入（RootSystemPatcher）与 Shizuku 自动恢复（VynVoiceShizukuProvider）对第三方 AI 的硬编码覆盖，新增「Grok 语音对话」多级直达引擎并保留「Grok」主界面快捷入口。"
                     )
             ),
             new Release(

@@ -297,11 +297,39 @@ def patch_java_sources(cfg: dict) -> None:
     apk_prefix = cfg["apk_prefix"]
 
     pkg_root = ROOT / "src" / Path(*new_pkg.split("."))
+    # 1. 移除上游作者个人捐赠收款码与 DonateSheet
+    for donate_file in [
+        ROOT / "res" / "drawable-nodpi" / "donate_qr_combined.webp.nomedia",
+        ROOT / "res" / "drawable-nodpi" / "donate_qr_combined.webp",
+        pkg_root / "ui" / "DonateSheet.java",
+    ]:
+        if donate_file.exists():
+            donate_file.unlink()
+
+    # 2. 重命名残留的 GVoice 类文件为 VynVoice 类名
+    rename_classes = [
+        (pkg_root / "core" / "GVoiceApp.java", pkg_root / "core" / "VynVoiceApp.java"),
+        (pkg_root / "core" / "GVoiceShizukuProvider.java", pkg_root / "core" / "VynVoiceShizukuProvider.java"),
+    ]
+    for old_f, new_f in rename_classes:
+        if old_f.exists():
+            if new_f.exists():
+                new_f.unlink()
+            shutil.move(str(old_f), str(new_f))
+
+    # 同步 AndroidManifest.xml 中的类引用
+    manifest_p = ROOT / "AndroidManifest.xml"
+    m_txt = read_text(manifest_p)
+    m_txt = m_txt.replace("GVoiceApp", "VynVoiceApp").replace("GVoiceShizukuProvider", "VynVoiceShizukuProvider")
+    write_text(manifest_p, m_txt)
+
     for java_file in sorted(pkg_root.rglob("*.java")):
         txt = read_text(java_file)
 
         # 1. 包名与组件导入替换
         txt = txt.replace(old_pkg, new_pkg)
+        txt = txt.replace("GVoiceApp", "VynVoiceApp")
+        txt = txt.replace("GVoiceShizukuProvider", "VynVoiceShizukuProvider")
 
         # 2. 统一品牌名称、日志标识与本地存储前缀替换（不改变功能逻辑）
         replacements = [
@@ -388,6 +416,22 @@ def patch_java_sources(cfg: dict) -> None:
     )
     if old_footer in ma:
         ma = ma.replace(old_footer, new_footer, 1)
+
+    # 移除 MainActivity 中对 DonateSheet 的引用与捐赠卡片入口
+    ma = re.sub(r'import\s+com\.vynvoice\.app\.ui\.DonateSheet;\n', '', ma)
+    ma = re.sub(r'\s*buildDonateCard\(settingsRoot\);\n', '\n', ma)
+    ma = re.sub(
+        r'\n    @Override\n    public void onRequestPermissionsResult\(int requestCode, String\[\] permissions, int\[\] grantResults\) \{\n        super\.onRequestPermissionsResult\(requestCode, permissions, grantResults\);\n        if \(requestCode == DonateSheet\.REQ_WRITE_STORAGE\) \{[\s\S]*?\n    \}\n',
+        '\n',
+        ma,
+        count=1,
+    )
+    ma = re.sub(
+        r'\n    /\*\*\n     \* 设置页底部单行入口：捐赠支持[\s\S]*?\n    private void buildDonateCard\(LinearLayout parent\) \{[\s\S]*?\n    \}\n',
+        '\n',
+        ma,
+        count=1,
+    )
 
     write_text(main_act, ma)
 

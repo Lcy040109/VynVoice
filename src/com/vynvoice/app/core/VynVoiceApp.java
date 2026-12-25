@@ -8,7 +8,7 @@ import com.vynvoice.app.CrashActivity;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 
-public class GVoiceApp extends Application {
+public class VynVoiceApp extends Application {
     private static final String TAG = "VynVoice";
 
     @Override

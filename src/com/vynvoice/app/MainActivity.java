@@ -38,7 +38,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 import com.vynvoice.app.core.AppMeta;
 import com.vynvoice.app.core.ChangelogRegistry;
-import com.vynvoice.app.core.GVoiceApp;
+import com.vynvoice.app.core.VynVoiceApp;
 import com.vynvoice.app.core.LogStore;
 import com.vynvoice.app.core.OemProfileRegistry;
 import com.vynvoice.app.core.Prefs;
@@ -52,7 +52,6 @@ import com.vynvoice.app.engine.RootPowerKeyWatcher;
 import com.vynvoice.app.engine.RootSystemPatcher;
 import com.vynvoice.app.service.KeepAliveService;
 import com.vynvoice.app.service.VolumeKeyAccessibilityService;
-import com.vynvoice.app.ui.DonateSheet;
 import com.vynvoice.app.ui.GlassUiKit;
 import com.vynvoice.app.ui.UpdateDialog;
 import com.vynvoice.app.ui.VectorIcons;
@@ -236,7 +235,7 @@ public class MainActivity extends Activity implements LogStore.Listener {
     }
 
     private void showInlineErrorFallback(Throwable t) {
-        String trace = GVoiceApp.formatTrace(Thread.currentThread(), t);
+        String trace = VynVoiceApp.formatTrace(Thread.currentThread(), t);
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(0xFF0E1320);
         TextView tv = new TextView(this);
@@ -343,23 +342,6 @@ public class MainActivity extends Activity implements LogStore.Listener {
         } catch (Throwable ignored) {}
     }
 
-    @Override
-    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == DonateSheet.REQ_WRITE_STORAGE) {
-            boolean granted = grantResults != null && grantResults.length > 0
-                    && grantResults[0] == PackageManager.PERMISSION_GRANTED;
-            if (granted) {
-                DonateSheet.saveDonateQrAsync(getApplicationContext(), ok -> {
-                    if (isFinishing() || isDestroyed()) return;
-                    toast(ok ? "已保存至系统相册（Pictures/VynVoice）"
-                            : "保存失败，请直接截屏后使用微信或支付宝扫一扫");
-                });
-            } else {
-                toast("未授予存储权限，可直接截屏后用微信或支付宝扫一扫");
-            }
-        }
-    }
 
     @Override
     public void onLogUpdated() {
@@ -460,7 +442,6 @@ public class MainActivity extends Activity implements LogStore.Listener {
         buildGlassAppearanceCard(settingsRoot);
         buildChangelogCard(settingsRoot);
         buildLogCard(settingsRoot);
-        buildDonateCard(settingsRoot);
 
         TextView footer = new TextView(this);
         footer.setText("VynVoice（灵语） " + ChangelogRegistry.CURRENT_VERSION + " · Android 8–17 全品牌适配 · Root / 免 Root 双模\n" + "Apache-2.0 开源 · github.com/" + AppMeta.GITHUB_OWNER + "/" + AppMeta.GITHUB_REPO);
@@ -2427,78 +2408,6 @@ public class MainActivity extends Activity implements LogStore.Listener {
         });
     }
 
-    /**
-     * 设置页底部单行入口：捐赠支持（必须勾选免责声明后才展示微信/支付宝付款码）。
-     */
-    private void buildDonateCard(LinearLayout parent) {
-        LinearLayout card = addGlassCard(parent, null, null, null, null);
-        card.setPadding(dp(16), dp(14), dp(14), dp(14));
-
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        card.addView(row, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        LinearLayout left = new LinearLayout(this);
-        left.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        llp.rightMargin = dp(10);
-        row.addView(left, llp);
-
-        LinearLayout titleRow = new LinearLayout(this);
-        titleRow.setOrientation(LinearLayout.HORIZONTAL);
-        titleRow.setGravity(Gravity.CENTER_VERTICAL);
-
-        ImageView heartIc = new ImageView(this);
-        heartIc.setImageDrawable(VectorIcons.of(this, VectorIcons.Icon.HEART, DonateSheet.HEART_ROSE, 15.5f));
-        LinearLayout.LayoutParams hiLp = new LinearLayout.LayoutParams(dp(15.5f), dp(15.5f));
-        hiLp.rightMargin = dp(6);
-        titleRow.addView(heartIc, hiLp);
-
-        TextView title = new TextView(this);
-        title.setText("捐赠支持");
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setTextColor(theme.textPrimary);
-        titleRow.addView(title);
-        left.addView(titleRow);
-
-        TextView sub = new TextView(this);
-        sub.setText("完全免费开源 · 通过免责声明后可查看付款码");
-        sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-        sub.setTextColor(theme.textSecondary);
-        sub.setSingleLine(true);
-        sub.setEllipsize(TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        slp.topMargin = dp(2);
-        left.addView(sub, slp);
-
-        TextView badge = new TextView(this);
-        badge.setText("赞赏");
-        badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-        badge.setTypeface(Typeface.DEFAULT_BOLD);
-        badge.setTextColor(DonateSheet.HEART_ROSE);
-        badge.setPadding(dp(9), dp(4), dp(9), dp(4));
-        badge.setBackground(GlassUiKit.makeSoftPillBg(
-                this,
-                GlassUiKit.withAlpha(DonateSheet.HEART_ROSE, theme.dark ? 38 : 18),
-                GlassUiKit.withAlpha(DonateSheet.HEART_ROSE, 68),
-                12f));
-        row.addView(badge);
-
-        ImageView arrow = new ImageView(this);
-        arrow.setImageDrawable(VectorIcons.of(this, VectorIcons.Icon.CHEVRON_RIGHT, theme.textMuted, 16f));
-        LinearLayout.LayoutParams arLp = new LinearLayout.LayoutParams(dp(16), dp(16));
-        arLp.leftMargin = dp(8);
-        row.addView(arrow, arLp);
-
-        card.setOnClickListener(v -> {
-            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
-            DonateSheet.show(MainActivity.this, new GlassUiKit.ThemeState(MainActivity.this));
-        });
-    }
 
     private LinearLayout buildLogSubPageView() {
         LinearLayout page = new LinearLayout(this);
