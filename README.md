@@ -6,11 +6,11 @@
 <p align="center">
   <a href="https://github.com/ken-0819/GVoice-Air/releases/latest"><img alt="最新版本" src="https://img.shields.io/github/v/release/ken-0819/GVoice-Air?style=flat-square&amp;color=0071E3"></a>
   <img alt="Android 8.0 - 17" src="https://img.shields.io/badge/Android-8.0%20--%2017-1E8E3E?style=flat-square">
-  <img alt="APK 体积" src="https://img.shields.io/badge/APK-~258%20KB-1A1D26?style=flat-square">
+  <img alt="APK 体积" src="https://img.shields.io/badge/APK-~261%20KB-1A1D26?style=flat-square">
   <a href="LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/License-Apache--2.0-5D6472?style=flat-square"></a>
 </p>
 <p align="center">
-  <a href="https://github.com/ken-0819/GVoice-Air/releases/download/v1.9.7/GVoice-Air-1.9.7.apk"><strong>下载 v1.9.7 APK</strong></a> ·
+  <a href="https://github.com/ken-0819/GVoice-Air/releases/download/v2.0.0/GVoice-Air-2.0.0.apk"><strong>下载 v2.0.0 APK</strong></a> ·
   <a href="https://github.com/ken-0819/GVoice-Air/releases">全部版本</a> ·
   <a href="https://github.com/ken-0819/GVoice-Air/issues">反馈问题</a>
 </p>
@@ -19,7 +19,7 @@
 
 在国产 Android 系统（OriginOS、HyperOS、ColorOS、HarmonyOS / MagicOS 等）上，长按电源键通常被锁死在厂商自带语音助手（蓝心小V、小爱同学、小布、YOYO、小艺等），很难像海外机一样顺手唤起 **Google 语音 / Gemini 浮层**、**圈选搜索（Circle to Search）** 或 **ChatGPT 悬浮语音球**。
 
-**GVoice Air** 采用纯 Java 原生自绘界面，零第三方 UI 框架依赖，安装包仅约 **258 KB**。它既可以在**免 Root + 无线调试（Shizuku）**下直接打通默认数字助理、双悬浮语音球热切与实体音量键无冲突唤起，也提供可选的 **Root 系统层模式**，让已 Root 设备从系统层一步到位修改电源键与默认助理。
+**GVoice Air** 采用纯 Java 原生自绘界面，零第三方 UI 框架依赖，安装包仅约 **261 KB**。它既可以在**免 Root + 无线调试（Shizuku）**下直接打通默认数字助理、双悬浮语音球热切与实体音量键无冲突唤起，也提供可选的 **Root 系统层模式**，让已 Root 设备从系统层一步到位修改电源键与默认助理。
 
 ---
 

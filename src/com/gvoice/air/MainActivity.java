@@ -1481,7 +1481,7 @@ public class MainActivity extends Activity implements LogStore.Listener {
 
         addSwitchRow(card,
                 "Shizuku / Root 强力释麦与减闪屏",
-                "拦截瞬间 force-stop 国产助手，避免占用麦克风并显著减少闪屏",
+                "拦截时 force-stop 国产助手防占麦（部分机型强杀会触发下次唤起冷启动变慢，默认关闭，仅遇占麦/残影时建议开启）",
                 Prefs.isInterceptForceStopWithShizuku(this),
                 v -> Prefs.setInterceptForceStopWithShizuku(this, v));
 

@@ -26,8 +26,19 @@ public final class ChangelogRegistry {
 
     private static final List<Release> RELEASES = Arrays.asList(
             new Release(
-                    "v1.9.7",
+                    "v2.0.0",
                     "最新正式版",
+                    "大幅降低语音拦截延迟 · 修复取消唤起后短按电源键熄屏误重唤",
+                    Arrays.asList(
+                            "重构悬浮语音窗扫描为 Leading + Trailing 合并尾随补扫（冷却 110ms，事件缓冲 25ms），彻底修复 OriginOS 等 ROM 先出流光动画触发冷却导致 50ms 后弹出的蓝心小V底栏被丢弃、干等 500~600ms 才拦截的问题，同时保留 HyperOS 2 侧滑返回防卡屏保护。",
+                            "优化浮层窗口前置尺寸过滤，保留底部刚滑出的语音条（首帧抢拦），继续过滤 0x0 隐藏窗与侧边细长手势条；Google 语音（VIS）拦截转接缓冲压缩至 45~55ms，独占音频焦点脉冲同步压缩至 35ms 避免抢麦。",
+                            "新增熄屏/锁屏过渡五重防误唤保护：动态监听 ACTION_SCREEN_OFF 立即取消挂起补扫与转接任务、拦截前校验亮屏交互态与刚进入锁屏 1.6 秒静默保护、过滤纯窗口移除事件（WINDOWS_CHANGE_REMOVED），并对同一残留 windowId 去重，彻底修复「长按电源键唤起再取消后，短按熄屏又把 Gemini 唤出来」的问题。",
+                            "「Shizuku / Root 强力释麦与减闪屏」调整为默认关闭，避免每次拦截都 force-stop 蓝心小V/小爱导致下次唤醒被迫冷启动拖慢半秒（仅在遇占麦或残影时手动开启即可）。"
+                    )
+            ),
+            new Release(
+                    "v1.9.7",
+                    "Root 电源键与稳定性修复版",
                     "修复 Root 冻结官方助手后长按电源键无响应 · 修复小米 15 / HyperOS 2 卡屏与返回键失灵",
                     Arrays.asList(
                             "新增 Root 底层物理电源键直通守护（RootPowerKeyWatcher）：在 ColorOS 15 / OriginOS / HyperOS 国行等硬编码官方助手的 ROM 中，冻结小布/小V/小爱或将默认 AI 设为 Muse / DeepSeek / Claude / 豆包等非系统原生助理时，通过 UID 0 精准监听实体电源键节点（严格剔除触摸屏与传感器，待机 0% CPU），长按电源键直接唤起当前所选 AI，彻底修复「冻结官方助手后长按电源键直接出不来了」的问题，并完整避让短按锁屏、息屏亮屏、通话、截屏与电源+音量关机菜单。",

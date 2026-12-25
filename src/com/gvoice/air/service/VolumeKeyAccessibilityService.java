@@ -3,7 +3,10 @@ package com.gvoice.air.service;
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.KeyguardManager;
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.graphics.Rect;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
@@ -60,8 +63,9 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
     private static volatile long lastGlobalInterceptAtMs = 0L;
 
     private static final long COMBO_WINDOW_MS = 280L;
-    private static final long INTERCEPT_COOLDOWN_MS = 1800L;
-    private static final long WINDOW_SCAN_MIN_INTERVAL_MS = 320L;
+    private static final long INTERCEPT_COOLDOWN_MS = 1400L;
+    private static final long WINDOW_SCAN_MIN_INTERVAL_MS = 110L;
+    private static final long SCREEN_OFF_SUPPRESS_MS = 1600L;
     private static final long CIRCUIT_WINDOW_MS = 10_000L;
     private static final long CIRCUIT_MUTE_MS = 25_000L;
     private static final int CIRCUIT_MAX_HITS = 3;
@@ -76,6 +80,41 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
     private volatile String foregroundPkg = "";
     private volatile long lastInterceptAtMs = 0L;
     private volatile long lastWindowScanAtMs = 0L;
+    private volatile long lastScreenOffAtMs = 0L;
+    private volatile long lastScreenOnAtMs = 0L;
+    private volatile long lastLockedAtMs = 0L;
+    private volatile boolean wasKeyguardLocked = false;
+    private volatile int lastInterceptedWinId = -1;
+    private volatile String lastInterceptedWinPkg = "";
+    private boolean screenReceiverRegistered = false;
+    private Runnable pendingInterceptLaunchTask = null;
+    private boolean pendingTrailingWindowScan = false;
+    private final Runnable trailingWindowScanTask = () -> {
+        pendingTrailingWindowScan = false;
+        if (running) {
+            handleInteractiveWindowsScan(false);
+        }
+    };
+    private final BroadcastReceiver screenStateReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent == null || intent.getAction() == null) return;
+            String act = intent.getAction();
+            long now = SystemClock.uptimeMillis();
+            if (Intent.ACTION_SCREEN_OFF.equals(act)) {
+                lastScreenOffAtMs = now;
+                lastLockedAtMs = now;
+                wasKeyguardLocked = true;
+                cancelTrailingWindowScan();
+                cancelPendingInterceptLaunch();
+            } else if (Intent.ACTION_SCREEN_ON.equals(act)) {
+                lastScreenOnAtMs = now;
+            } else if (Intent.ACTION_USER_PRESENT.equals(act)) {
+                wasKeyguardLocked = false;
+                lastLockedAtMs = 0L;
+            }
+        }
+    };
     private String circuitPkg = "";
     private long circuitWindowStartMs = 0L;
     private int circuitHitCount = 0;
@@ -248,10 +287,101 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
             }
             KeepAliveService.notifyStateChanged();
             RootPowerKeyWatcher.syncState(this);
+            registerScreenStateReceiverSafe();
             applyDynamicServiceInfo();
             OemProfileRegistry.OemProfile oem = OemProfileRegistry.detect(this);
             LogStore.ok("无障碍服务已连接 · 自动识别 " + oem.romName + "（官方助手: " + oem.officialAssistantName + "）");
         } catch (Throwable ignored) {}
+    }
+
+    private void registerScreenStateReceiverSafe() {
+        if (screenReceiverRegistered) return;
+        try {
+            IntentFilter f = new IntentFilter();
+            f.addAction(Intent.ACTION_SCREEN_OFF);
+            f.addAction(Intent.ACTION_SCREEN_ON);
+            f.addAction(Intent.ACTION_USER_PRESENT);
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(screenStateReceiver, f, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                registerReceiver(screenStateReceiver, f);
+            }
+            screenReceiverRegistered = true;
+            try {
+                KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+                wasKeyguardLocked = (km != null && km.isKeyguardLocked());
+            } catch (Throwable ignored) {}
+        } catch (Throwable ignored) {}
+    }
+
+    private void unregisterScreenStateReceiverSafe() {
+        if (!screenReceiverRegistered) return;
+        screenReceiverRegistered = false;
+        try {
+            unregisterReceiver(screenStateReceiver);
+        } catch (Throwable ignored) {}
+    }
+
+    private void cancelPendingInterceptLaunch() {
+        Runnable r = pendingInterceptLaunchTask;
+        pendingInterceptLaunchTask = null;
+        if (r != null) {
+            handler.removeCallbacks(r);
+        }
+    }
+
+    private void scheduleInterceptLaunch(final Runnable task, long delayMs) {
+        cancelPendingInterceptLaunch();
+        Runnable wrapped = () -> {
+            pendingInterceptLaunchTask = null;
+            if (!running || isScreenOffOrJustLocked()) {
+                return;
+            }
+            task.run();
+        };
+        pendingInterceptLaunchTask = wrapped;
+        handler.postDelayed(wrapped, Math.max(0L, delayMs));
+    }
+
+    /**
+     * 熄屏/锁屏瞬间防误唤保护：
+     * 短按电源键熄屏时，国产助手残留窗口或锁屏过渡事件会触发 TYPE_WINDOWS_CHANGED，
+     * 必须在非亮屏交互态、刚收到 ACTION_SCREEN_OFF 或刚从解锁切入锁屏的过渡窗口内彻底禁止拦截唤起。
+     */
+    private boolean isScreenOffOrJustLocked() {
+        long now = SystemClock.uptimeMillis();
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (pm != null && !pm.isInteractive()) {
+                if (lastScreenOffAtMs < lastScreenOnAtMs || lastScreenOffAtMs == 0L) {
+                    lastScreenOffAtMs = now;
+                }
+                return true;
+            }
+        } catch (Throwable ignored) {}
+
+        try {
+            KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+            if (km != null) {
+                boolean locked = km.isKeyguardLocked();
+                if (locked && !wasKeyguardLocked) {
+                    lastLockedAtMs = now;
+                } else if (!locked) {
+                    lastLockedAtMs = 0L;
+                }
+                wasKeyguardLocked = locked;
+            }
+        } catch (Throwable ignored) {}
+
+        long offAt = lastScreenOffAtMs;
+        if (offAt > 0L && offAt >= lastScreenOnAtMs && (now - offAt) < SCREEN_OFF_SUPPRESS_MS) {
+            return true;
+        }
+        long lockAt = lastLockedAtMs;
+        if (lockAt > 0L && (now - lockAt) < SCREEN_OFF_SUPPRESS_MS) {
+            return true;
+        }
+        return false;
     }
 
     private boolean hasAnyBoundVolumeSlot() {
@@ -287,10 +417,10 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
                 desiredFlags |= AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
             }
 
-            if (info.eventTypes != desiredEvents || info.flags != desiredFlags || info.notificationTimeout != 100L) {
+            if (info.eventTypes != desiredEvents || info.flags != desiredFlags || info.notificationTimeout != 25L) {
                 info.eventTypes = desiredEvents;
                 info.flags = desiredFlags;
-                info.notificationTimeout = 100L;
+                info.notificationTimeout = 25L;
                 setServiceInfo(info);
             }
         } catch (Throwable ignored) {}
@@ -301,6 +431,9 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
         running = false;
         if (instance == this) instance = null;
         disarmAutoTapMuseVoice();
+        cancelTrailingWindowScan();
+        cancelPendingInterceptLaunch();
+        unregisterScreenStateReceiverSafe();
         cancelAllPending();
         try {
             boolean stillListed = AssistantSetupHelper.isListedInSecureSettings(this);
@@ -317,6 +450,9 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
         running = false;
         if (instance == this) instance = null;
         disarmAutoTapMuseVoice();
+        cancelTrailingWindowScan();
+        cancelPendingInterceptLaunch();
+        unregisterScreenStateReceiverSafe();
         cancelAllPending();
         handler.removeCallbacksAndMessages(null);
         try {
@@ -338,7 +474,12 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
 
         // 浮层语音窗口变化（语音唤醒“小V/小爱/小布/YOYO/小艺”时常以悬浮语音窗弹出，不触发全屏 WindowStateChanged）
         if (evType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
-            handleInteractiveWindowsScan();
+            boolean pureRemoval = false;
+            if (Build.VERSION.SDK_INT >= 28) {
+                int ch = event.getWindowChanges();
+                pureRemoval = (ch != 0) && ((ch & ~AccessibilityEvent.WINDOWS_CHANGE_REMOVED) == 0);
+            }
+            handleInteractiveWindowsScan(pureRemoval);
             return;
         }
 
@@ -442,18 +583,40 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
                 || pkgLow.startsWith("com.huawei.");
     }
 
-    private void handleInteractiveWindowsScan() {
+    private void cancelTrailingWindowScan() {
+        pendingTrailingWindowScan = false;
+        handler.removeCallbacks(trailingWindowScanTask);
+    }
+
+    private void handleInteractiveWindowsScan(boolean pureRemoval) {
+        boolean capturing = isCapturing();
+        if (!capturing && isScreenOffOrJustLocked()) {
+            cancelTrailingWindowScan();
+            return;
+        }
+
         long now = SystemClock.uptimeMillis();
-        if (now - lastWindowScanAtMs < WINDOW_SCAN_MIN_INTERVAL_MS) return;
+        long elapsed = now - lastWindowScanAtMs;
+        if (elapsed < WINDOW_SCAN_MIN_INTERVAL_MS) {
+            // Leading + Trailing 防漏扫：冷却期内新到达的浮层事件不直接丢弃，挂一次合并尾随补扫，
+            // 彻底消除「边缘流光先触发 -> 50ms 后语音底栏滑出被节流丢弃 -> 干等 500ms 动画播完才拦截」问题。
+            if (!pureRemoval && !pendingTrailingWindowScan) {
+                pendingTrailingWindowScan = true;
+                long delay = Math.max(16L, WINDOW_SCAN_MIN_INTERVAL_MS - elapsed);
+                handler.postDelayed(trailingWindowScanTask, delay);
+            }
+            return;
+        }
+        cancelTrailingWindowScan();
         lastWindowScanAtMs = now;
 
-        boolean capturing = isCapturing();
         boolean voiceInterceptOn = Prefs.isInterceptOfficialEnabled(this) && Prefs.isInterceptOverlayScanEnabled(this);
         boolean circleInterceptOn = Prefs.isInterceptCircleToGoogleEnabled(this)
                 && Prefs.isGoogleTarget(Prefs.getInterceptReplaceTarget(this))
                 && Prefs.isInterceptOverlayScanEnabled(this);
         if (!capturing && !voiceInterceptOn && !circleInterceptOn) return;
-        if (!capturing && (now - lastInterceptAtMs < INTERCEPT_COOLDOWN_MS)) return;
+        boolean inCooldown = !capturing && (now - lastInterceptAtMs < INTERCEPT_COOLDOWN_MS);
+        if (inCooldown && lastInterceptedWinId < 0) return;
 
         List<AccessibilityWindowInfo> windows;
         try {
@@ -461,7 +624,28 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
         } catch (Throwable ignored) {
             return;
         }
-        if (windows == null || windows.isEmpty()) return;
+        if (windows == null || windows.isEmpty()) {
+            lastInterceptedWinId = -1;
+            lastInterceptedWinPkg = "";
+            return;
+        }
+
+        int trackedWinId = lastInterceptedWinId;
+        boolean trackedWinStillPresent = false;
+        if (trackedWinId >= 0) {
+            for (AccessibilityWindowInfo w : windows) {
+                if (w != null && w.getId() == trackedWinId) {
+                    trackedWinStillPresent = true;
+                    break;
+                }
+            }
+            if (!trackedWinStillPresent) {
+                lastInterceptedWinId = -1;
+                lastInterceptedWinPkg = "";
+                trackedWinId = -1;
+            }
+        }
+        if (pureRemoval || inCooldown) return;
 
         OemProfileRegistry.OemProfile oem = OemProfileRegistry.detectCached(this);
         Set<String> voiceTargets = oem.allInterceptPackages(this);
@@ -481,10 +665,21 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
                     || wType == AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER) {
                 continue;
             }
-            // 前置过滤 0x0 或细长边缘手势条窗口（避免 HyperOS 2 侧滑返回边缘窗或后台隐形传送门窗误触发）
+            // 同一个已拦截窗口实例尚未退出 WindowManager 时绝不重复拦截（彻底杜绝未 force-stop 时熄屏/切窗幽灵重唤）
+            int winId = win.getId();
+            if (!capturing && trackedWinId >= 0 && winId == trackedWinId) {
+                continue;
+            }
+            // 前置过滤 0x0 隐藏窗、极小像素条与左右侧细长手势返回边缘窗（保留底部刚滑出的语音条，实现首帧抢拦）
             try {
                 win.getBoundsInScreen(winBounds);
-                if (winBounds.width() < 48 || winBounds.height() < 48) {
+                if (winBounds.width() <= 0 || winBounds.height() < 16) {
+                    continue;
+                }
+                if (winBounds.width() < 48 && winBounds.height() < 48) {
+                    continue;
+                }
+                if (winBounds.width() < 48 && winBounds.height() > screenH * 0.2f) {
                     continue;
                 }
             } catch (Throwable ignored) {}
@@ -524,6 +719,8 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
                         && (circleTargets.contains(winPkg)
                         || isLikelyDomesticCircleWindow(oem.romFamily, winPkg, winTitle, root))) {
                     if (tryInterceptDomesticCircleToGoogle(winPkg, winTitle, root, "圈选浮层")) {
+                        lastInterceptedWinId = winId;
+                        lastInterceptedWinPkg = winPkg;
                         return;
                     }
                 }
@@ -531,8 +728,11 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
                 if (voiceInterceptOn
                         && (voiceTargets.contains(winPkg)
                         || isLikelyOfficialAssistantWindow(oem.romFamily, winPkg, winTitle))) {
-                    tryInterceptDomesticAssistant(winPkg, winTitle, "语音浮层");
-                    return;
+                    if (tryInterceptDomesticAssistant(winPkg, winTitle, "语音浮层")) {
+                        lastInterceptedWinId = winId;
+                        lastInterceptedWinPkg = winPkg;
+                        return;
+                    }
                 }
             } catch (Throwable ignored) {
             } finally {
@@ -583,6 +783,7 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
                                                        AccessibilityNodeInfo rootNode, String triggerSource) {
         if (!Prefs.isInterceptCircleToGoogleEnabled(this)) return false;
         if (!Prefs.isGoogleTarget(Prefs.getInterceptReplaceTarget(this))) return false;
+        if (isScreenOffOrJustLocked()) return false;
         if (getPackageName().equals(pkg) || isSystemSettingsPackage(pkg)) return false;
         if (AssistantSetupHelper.PKG_GOOGLE.equals(pkg) || AssistantSetupHelper.PKG_GEMINI.equals(pkg)) return false;
 
@@ -599,6 +800,7 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
 
         lastInterceptAtMs = now;
         lastGlobalInterceptAtMs = now;
+        cancelTrailingWindowScan();
         LogStore.ok("拦截国产圈选 [" + pkg + "] (" + triggerSource + ") -> 切换谷歌圈选");
 
         // 1. 先退出国产圈选遮罩层，避免谷歌圈选截到国产遮罩
@@ -619,8 +821,8 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
         }
 
         // 3. 留出退场动画缓冲，保证底层画面完全露出后再唤起谷歌圈选 (CTS)
-        long launchDelayMs = forceStopped ? 180L : 260L;
-        handler.postDelayed(() -> GoogleTriggerEngine.triggerTargetAsync(
+        long launchDelayMs = forceStopped ? 120L : 180L;
+        scheduleInterceptLaunch(() -> GoogleTriggerEngine.triggerTargetAsync(
                 VolumeKeyAccessibilityService.this,
                 Prefs.TARGET_CTS,
                 "圈选替换" + oem.officialCircleName,
@@ -691,40 +893,41 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
         if (cb != null) handler.post(cb);
     }
 
-    private void tryInterceptDomesticAssistant(String pkg, String clsLow, String triggerSource) {
-        // 官方助手拦截替换（绝不拦截自身与系统设置页）
-        if (!Prefs.isInterceptOfficialEnabled(this)) return;
-        if (getPackageName().equals(pkg) || isSystemSettingsPackage(pkg)) return;
+    private boolean tryInterceptDomesticAssistant(String pkg, String clsLow, String triggerSource) {
+        // 官方助手拦截替换（绝不拦截自身与系统设置页，熄屏/锁屏瞬间绝不误唤）
+        if (!Prefs.isInterceptOfficialEnabled(this)) return false;
+        if (isScreenOffOrJustLocked()) return false;
+        if (getPackageName().equals(pkg) || isSystemSettingsPackage(pkg)) return false;
 
         long now = SystemClock.uptimeMillis();
-        if (now - lastInterceptAtMs < INTERCEPT_COOLDOWN_MS) return;
-        if (isInterceptCircuitMuted(pkg)) return;
+        if (now - lastInterceptAtMs < INTERCEPT_COOLDOWN_MS) return false;
+        if (isInterceptCircuitMuted(pkg)) return false;
 
         OemProfileRegistry.OemProfile oem = OemProfileRegistry.detectCached(this);
         Set<String> targets = oem.allInterceptPackages(this);
         boolean matched = targets.contains(pkg) || isLikelyOfficialAssistantWindow(oem.romFamily, pkg, clsLow);
-        if (!matched) return;
-        if (recordAndCheckCircuitBreaker(pkg)) return;
+        if (!matched) return false;
+        if (recordAndCheckCircuitBreaker(pkg)) return false;
 
         String replaceTargetId = Prefs.getInterceptReplaceTarget(this);
         AiTargetCatalog.AiItem replaceItem = AiTargetCatalog.find(replaceTargetId);
         if (replaceItem.candidatePackages != null && replaceItem.candidatePackages.contains(pkg)) {
-            return;
+            return false;
         }
 
         lastInterceptAtMs = now;
         lastGlobalInterceptAtMs = now;
-        LogStore.ok("拦截国产语音助手 [" + pkg + "] (" + triggerSource + ") -> 转接 " + replaceItem.shortName);
+        cancelTrailingWindowScan();
 
         // 1. 先退掉国产助手语音窗口
         try {
             performGlobalAction(GLOBAL_ACTION_BACK);
         } catch (Throwable ignored) {}
 
-        // 2. 通过瞬时独占音频焦点脉冲促使国产助手立即释放麦克风
+        // 2. 极短独占音频焦点脉冲（35ms）：立即抢断国产助手占麦并在转接前主动归还，绝不与目标 AI 抢麦
         releaseDomesticAssistantMic();
 
-        // 3. 若已授权 Root / Shizuku，强力 force-stop 秒清占麦与闪屏
+        // 3. 若用户显式开启了强力释麦，则后台 force-stop 国产助手
         boolean forceStopped = false;
         if (Prefs.isInterceptForceStopWithShizuku(this)) {
             if (Prefs.isRootModeEnabled(this) && RootBridge.isGrantedCached()) {
@@ -736,13 +939,22 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
             }
         }
 
-        long launchDelayMs = forceStopped ? 130L : 210L;
-        handler.postDelayed(() -> GoogleTriggerEngine.triggerTargetAsync(
+        // Google 语音走 VIS 系统级直调，无需长等待退场动画；第三方 AI 保留短暂退场缓冲避免窗体压盖
+        boolean isFastVis = Prefs.TARGET_GOOGLE_VOICE.equals(replaceTargetId);
+        long launchDelayMs = isFastVis
+                ? (forceStopped ? 45L : 55L)
+                : (forceStopped ? 75L : 110L);
+
+        LogStore.ok("拦截国产语音助手 [" + pkg + "] (" + triggerSource
+                + " · " + launchDelayMs + "ms" + (forceStopped ? "+强杀" : "") + ") -> 转接 " + replaceItem.shortName);
+
+        scheduleInterceptLaunch(() -> GoogleTriggerEngine.triggerTargetAsync(
                 VolumeKeyAccessibilityService.this,
                 replaceTargetId,
                 "语音拦截" + oem.officialAssistantName,
                 true,
                 null), launchDelayMs);
+        return true;
     }
 
     private void releaseDomesticAssistantMic() {
@@ -761,7 +973,7 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
                 am.requestAudioFocus(req);
                 handler.postDelayed(() -> {
                     try { am.abandonAudioFocusRequest(req); } catch (Throwable ignored) {}
-                }, 90L);
+                }, 35L);
             }
         } catch (Throwable ignored) {}
     }

@@ -198,7 +198,7 @@ public final class Prefs {
     }
 
     public static boolean isInterceptForceStopWithShizuku(Context ctx) {
-        return sp(ctx).getBoolean("intercept_force_stop_shizuku", true);
+        return sp(ctx).getBoolean("intercept_force_stop_shizuku", false);
     }
 
     public static void setInterceptForceStopWithShizuku(Context ctx, boolean v) {
