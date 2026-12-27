@@ -26,8 +26,10 @@ public final class ChangelogRegistry {
 
     private static final List<Release> RELEASES = Arrays.asList(
             new Release(
-                    "v2.0.0",
-                    "最新正式版",
+                    "v2.0.1", "最新正式版", "录屏启动保护",
+                    Arrays.asList("录屏窗口优先于语音与圈选匹配，录屏启动时取消待执行的助手转接，避免误返回。")),
+            new Release(
+                    "v2.0.0", "正式版",
                     "大幅降低语音拦截延迟 · 修复取消唤起后短按电源键熄屏误重唤",
                     Arrays.asList(
                             "重构悬浮语音窗扫描为 Leading + Trailing 合并尾随补扫（冷却 110ms，事件缓冲 25ms），彻底修复 OriginOS 等 ROM 先出流光动画触发冷却导致 50ms 后弹出的蓝心小V底栏被丢弃、干等 500~600ms 才拦截的问题，同时保留 HyperOS 2 侧滑返回防卡屏保护。",

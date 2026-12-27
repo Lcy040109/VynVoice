@@ -468,9 +468,28 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
         } catch (Throwable ignored) {}
     }
 
+    private long recorderGraceUntilMs;
+
+    private void protectRecorderStart() {
+        recorderGraceUntilMs = SystemClock.uptimeMillis() + 1500L;
+        cancelPendingInterceptLaunch();
+        cancelTrailingWindowScan();
+    }
+
+    private boolean skipAssistantIntercept(String pkg, String window) {
+        return SystemClock.uptimeMillis() < recorderGraceUntilMs || RecorderGuard.matches(pkg, window)
+                || "com.android.systemui".equals(pkg);
+    }
+
     private void handleAccessibilityEventInternal(AccessibilityEvent event) {
         if (event == null) return;
         int evType = event.getEventType();
+        if (RecorderGuard.matches(event.getPackageName(), event.getClassName())) {
+            if (evType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || evType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+                protectRecorderStart();
+            }
+            return;
+        }
 
         // 浮层语音窗口变化（语音唤醒“小V/小爱/小布/YOYO/小艺”时常以悬浮语音窗弹出，不触发全屏 WindowStateChanged）
         if (evType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
@@ -630,6 +649,13 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
             return;
         }
 
+        // A global BACK affects the active dialog even if a different overlay matches first.
+        for (AccessibilityWindowInfo w : windows) {
+            if (w != null && (w.isActive() || w.isFocused()) && RecorderGuard.matches(null, w.getTitle())) {
+                protectRecorderStart();
+                return;
+            }
+        }
         int trackedWinId = lastInterceptedWinId;
         boolean trackedWinStillPresent = false;
         if (trackedWinId >= 0) {
@@ -696,6 +722,10 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
                 CharSequence pCs = root.getPackageName();
                 if (pCs == null || pCs.length() == 0) continue;
                 String winPkg = pCs.toString();
+                if (RecorderGuard.matches(winPkg, winTitle)) {
+                    if (win.isActive() || win.isFocused()) { protectRecorderStart(); return; }
+                    continue;
+                }
                 if (getPackageName().equals(winPkg) || isSystemSettingsPackage(winPkg)) continue;
 
                 if (capturing) {
@@ -781,6 +811,7 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
 
     private boolean tryInterceptDomesticCircleToGoogle(String pkg, String clsLow,
                                                        AccessibilityNodeInfo rootNode, String triggerSource) {
+        if (skipAssistantIntercept(pkg, clsLow) || clsLow.contains("recordservice")) return false;
         if (!Prefs.isInterceptCircleToGoogleEnabled(this)) return false;
         if (!Prefs.isGoogleTarget(Prefs.getInterceptReplaceTarget(this))) return false;
         if (isScreenOffOrJustLocked()) return false;
@@ -894,6 +925,7 @@ public class VolumeKeyAccessibilityService extends AccessibilityService {
     }
 
     private boolean tryInterceptDomesticAssistant(String pkg, String clsLow, String triggerSource) {
+        if (skipAssistantIntercept(pkg, clsLow)) return false;
         // 官方助手拦截替换（绝不拦截自身与系统设置页，熄屏/锁屏瞬间绝不误唤）
         if (!Prefs.isInterceptOfficialEnabled(this)) return false;
         if (isScreenOffOrJustLocked()) return false;

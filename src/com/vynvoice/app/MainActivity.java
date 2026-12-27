@@ -463,7 +463,7 @@ public class MainActivity extends Activity implements LogStore.Listener {
         buildDonateCard(settingsRoot);
 
         TextView footer = new TextView(this);
-        footer.setText("VynVoice（灵语） " + ChangelogRegistry.CURRENT_VERSION + " · Android 8–17 全品牌适配 · Root / 免 Root 双模\n" + "Apache-2.0 开源 · github.com/" + AppMeta.GITHUB_OWNER + "/" + AppMeta.GITHUB_REPO);
+        footer.setText("VynVoice（灵语） " + ChangelogRegistry.CURRENT_VERSION + " · Android 8–17 全品牌适配 · Root / 免 Root 双模\n"+ "Apache-2.0 开源 · github.com/" + AppMeta.GITHUB_OWNER + "/" + AppMeta.GITHUB_REPO);
         footer.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
         footer.setTextColor(theme.textMuted);
         footer.setGravity(Gravity.CENTER);
