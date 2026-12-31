@@ -46,8 +46,11 @@ public final class ShizukuBridge {
     }
 
     public static boolean isShizukuInstalled(Context ctx) {
-        return hasPkg(ctx, "moe.shizuku.privileged.api")
+        return isBinderAlive()
+                || hasPkg(ctx, "moe.shizuku.privileged.api")
                 || hasPkg(ctx, "moe.shizuku.manager")
+                || hasPkg(ctx, "roro.stellar.manager")
+                || hasPkg(ctx, "af.shizuku.plus.api")
                 || hasPkg(ctx, "com.hamondev.shevery");
     }
 

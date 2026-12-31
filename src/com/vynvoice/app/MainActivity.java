@@ -110,6 +110,8 @@ public class MainActivity extends Activity implements LogStore.Listener {
     private TextView rootTeleBackupTv;
     private LinearLayout rootControlBox;
     private LinearLayout rootUnrootedBox;
+    private TextView rootUnrootedTipTv;
+    private TextView btnUnrootedRollback;
     private GlassUiKit.PillSegmentView rootPowerKeySeg;
     private TextView btnRootApplySys;
     private TextView btnRootFreeze;
@@ -1109,14 +1111,35 @@ public class MainActivity extends Activity implements LogStore.Listener {
         ubLp.topMargin = dp(8);
         card.addView(rootUnrootedBox, ubLp);
 
-        TextView unrootTip = new TextView(this);
-        unrootTip.setText("免 Root 设备无需开启，可直接使用下方官方拦截、音量键与 Shizuku 通道");
-        unrootTip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.2f);
-        unrootTip.setLineSpacing(dp(2f), 1f);
-        unrootTip.setTextColor(theme.textSecondary);
+        rootUnrootedTipTv = new TextView(this);
+        rootUnrootedTipTv.setText("免 Root 设备无需开启，可直接使用下方官方拦截、音量键与 Shizuku 通道");
+        rootUnrootedTipTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.2f);
+        rootUnrootedTipTv.setLineSpacing(dp(2f), 1f);
+        rootUnrootedTipTv.setTextColor(theme.textSecondary);
         LinearLayout.LayoutParams utLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         utLp.rightMargin = dp(8);
-        rootUnrootedBox.addView(unrootTip, utLp);
+        rootUnrootedBox.addView(rootUnrootedTipTv, utLp);
+
+        btnUnrootedRollback = new TextView(this);
+        btnUnrootedRollback.setText("一键还原");
+        btnUnrootedRollback.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        btnUnrootedRollback.setTypeface(Typeface.DEFAULT_BOLD);
+        btnUnrootedRollback.setTextColor(theme.warn);
+        btnUnrootedRollback.setPadding(dp(10), dp(5), dp(10), dp(5));
+        btnUnrootedRollback.setBackground(GlassUiKit.makeSoftPillBg(
+                this,
+                GlassUiKit.withAlpha(theme.warn, theme.dark ? 42 : 20),
+                GlassUiKit.withAlpha(theme.warn, theme.dark ? 88 : 64),
+                11f));
+        btnUnrootedRollback.setVisibility(View.GONE);
+        btnUnrootedRollback.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            runRootRollback();
+        });
+        LinearLayout.LayoutParams urbLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        urbLp.rightMargin = dp(6);
+        rootUnrootedBox.addView(btnUnrootedRollback, urbLp);
 
         TextView btnProbeRoot = new TextView(this);
         btnProbeRoot.setText("检测 Root");
@@ -1246,6 +1269,20 @@ public class MainActivity extends Activity implements LogStore.Listener {
         boolean patchPwr = Prefs.isRootPatchPowerKey(this);
         boolean pwrWatcherOn = RootPowerKeyWatcher.isActive();
         Set<String> frozen = RootSystemPatcher.getEffectiveFrozenPackages(this, oemProfile);
+        boolean hasPendingRestore = Prefs.hasRootBackup(this)
+                || !frozen.isEmpty()
+                || RootSystemPatcher.hasDetectablePowerKeyOverride(this, oemProfile);
+        if (btnUnrootedRollback != null && rootUnrootedTipTv != null) {
+            if (hasPendingRestore) {
+                btnUnrootedRollback.setVisibility(View.VISIBLE);
+                rootUnrootedTipTv.setText(ShizukuBridge.isGranted()
+                        ? "检测到此前 Root 系统改动或电源键覆盖，临时 Root 失效也可通过 Shizuku 一键还原"
+                        : "检测到此前 Root 系统改动或电源键覆盖，启动 Shizuku 或重新获取 Root 后可一键还原");
+            } else {
+                btnUnrootedRollback.setVisibility(View.GONE);
+                rootUnrootedTipTv.setText("免 Root 设备无需开启，可直接使用下方官方拦截、音量键与 Shizuku 通道");
+            }
+        }
 
         int iconAccent;
         if (enabled && granted) {
@@ -1399,9 +1436,14 @@ public class MainActivity extends Activity implements LogStore.Listener {
     }
 
     private void runRootRollback() {
+        String msg = "将恢复所有被冻结的官方语音助手，并将系统默认助理与长按电源键还原至原始备份/安全默认值"
+                + "（若临时 Root 重启后失效，将自动降级通过 Shizuku 完成无损还原）。"
+                + ("HyperOS".equals(oemProfile.romFamily)
+                ? "\n\n小米澎湃 OS 还原后建议重启一次手机，确保系统电源键策略完全刷新。"
+                : "");
         new AlertDialog.Builder(this)
                 .setTitle("一键还原全部系统改动？")
-                .setMessage("将恢复所有被冻结的官方语音助手，并将系统默认助理与长按电源键还原至修改前的备份值。")
+                .setMessage(msg)
                 .setPositiveButton("立即还原", (d, w) -> {
                     toast("正在还原系统原始配置…");
                     runBg(() -> {

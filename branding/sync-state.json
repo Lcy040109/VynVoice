@@ -1,8 +1,8 @@
 {
   "upstream_repo": "ken-0819/GVoice-Air",
-  "upstream_tag": "v2.0.1",
-  "upstream_commit": "67223422fb703459f426bd1ab1b770d7ab8a3f8c",
-  "version_name": "2.0.1",
-  "version_code": 201,
-  "synced_at": "2026-12-27T05:00:11Z"
+  "upstream_tag": "v2.0.3",
+  "upstream_commit": "c5c3b5f6058827b31f261047211fd7dfabc57eea",
+  "version_name": "2.0.3",
+  "version_code": 203,
+  "synced_at": "2026-12-31T14:08:05Z"
 }

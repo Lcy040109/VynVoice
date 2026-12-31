@@ -6,8 +6,8 @@ package com.vynvoice.app.core;
 public final class AppMeta {
     public static final String APP_NAME = "VynVoice（灵语）";
     public static final String PACKAGE_NAME = "com.vynvoice.app";
-    public static final String VERSION_NAME = "2.0.1";
-    public static final int VERSION_CODE = 201;
+    public static final String VERSION_NAME = "2.0.3";
+    public static final int VERSION_CODE = 203;
     public static final String DOUYIN_ID = "";
 
     public static final String GITHUB_OWNER = "Lcy040109";

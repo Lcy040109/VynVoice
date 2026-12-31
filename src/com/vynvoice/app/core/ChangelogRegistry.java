@@ -26,7 +26,21 @@ public final class ChangelogRegistry {
 
     private static final List<Release> RELEASES = Arrays.asList(
             new Release(
-                    "v2.0.1", "最新正式版", "录屏启动保护",
+                    "v2.0.3", "最新正式版", "修复澎湃 OS 4.0 长按延迟缺失导致 0ms 误触发电源键 · 兼容 Stellar 提权识别",
+                    Arrays.asList(
+                            "根治小米澎湃 OS（含 HyperOS 4.0）secure/long_press_timeout 键值缺失（null）引发的 0ms 电源键问题：小米 MiuiShortcutTriggerHelper 在该键缺失时默认返回 0ms，导致开启电源键唤醒或直唤 AI 后轻碰即触发小爱/关机菜单、无法短按锁屏。现于开启直唤前与一键还原时，只要检测到该键缺失、非数字或小于 150ms，一律自动补写安全值 400ms，并顺带清理旧版残留 power_button_long_press=5。",
+                            "扩展免提权异常检测覆盖 HyperOS long_press_timeout 缺失状态，临时 Root 失效时首页也会主动展示快捷「一键还原」入口，并在修复缺失长按延迟后提示按需重启一次使 PowerKeyRule 重新加载。",
+                            "完善 Shizuku 兼容生态识别：ShizukuBridge 与清单 queries 新增对 Stellar（roro.stellar.manager）、Shizuku Plus（af.shizuku.plus.api）及活跃 Binder 的直接识别，免去无谓的未安装提示。"
+                    )),
+            new Release(
+                    "v2.0.2", "正式版", "修复小米澎湃 OS Root 电源键冲突与无损还原 · 支持临时 Root 失效后经 Shizuku 还原",
+                    Arrays.asList(
+                            "修复小米澎湃 OS / MIUI（含 HyperOS 3/4）Root 模式双轨电源键冲突：写入长按电源键策略时不再触碰 global/power_button_long_press，仅精准操作小米系统键 system/long_press_power_key，彻底避免与小米自研 PowerKeyRule 冲突引发电源键短按锁屏异常或误弹关机菜单。",
+                            "重构一键无损还原与防删键机制：HyperOS 还原永不执行 settings delete 删除电源键项，而是显式写回安全值（power_button_long_press=1、long_press_power_key=备份值或 none）并自动修复旧版残留 5 / launch_google_search 及异常极小长按时长（<150ms）；补齐 android.app.role.ASSISTANT 增量备份还原、--user 0 用户槽适配及无备份兜底恢复，还原失败时保留备份不清空。",
+                            "新增临时 Root 友好的 Shizuku 降级还原通道：即使临时 Root 重启失效，只要启动 Shizuku 仍可直接恢复已冻结官方助手并完成系统电源键无损还原，并在首页自动检测残留电源键覆盖显示快捷「一键还原」入口。"
+                    )),
+            new Release(
+                    "v2.0.1", "正式版", "录屏启动保护",
                     Arrays.asList("录屏窗口优先于语音与圈选匹配，录屏启动时取消待执行的助手转接，避免误返回。")),
             new Release(
                     "v2.0.0", "正式版",

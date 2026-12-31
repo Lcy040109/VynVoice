@@ -12,7 +12,7 @@
 </p>
 <p align="center">
   <a href="https://lcy040109.github.io/VynVoice/"><strong>官方网站</strong></a> ·
-  <a href="https://github.com/Lcy040109/VynVoice/releases/download/v2.0.1/VynVoice-2.0.1.apk"><strong>下载 v2.0.1 APK</strong></a> ·
+  <a href="https://github.com/Lcy040109/VynVoice/releases/download/v2.0.3/VynVoice-2.0.3.apk"><strong>下载 v2.0.3 APK</strong></a> ·
   <a href="https://github.com/Lcy040109/VynVoice/releases">全部版本</a> ·
   <a href="https://github.com/Lcy040109/VynVoice/issues">反馈问题</a>
 </p>
@@ -75,7 +75,7 @@
 
 ## 快速上手
 
-1. 前往 [官方网站](https://lcy040109.github.io/VynVoice/) 或 [Releases](https://github.com/Lcy040109/VynVoice/releases/latest) 下载最新 `VynVoice-2.0.1.apk` 安装（要求 Android 8.0 / API 26 及以上）。
+1. 前往 [官方网站](https://lcy040109.github.io/VynVoice/) 或 [Releases](https://github.com/Lcy040109/VynVoice/releases/latest) 下载最新 `VynVoice-2.0.3.apk` 安装（要求 Android 8.0 / API 26 及以上）。
 2. **推荐配置（免 Root）**：启动 [Shizuku](https://github.com/RikkaApps/Shizuku)（无线调试），打开 **VynVoice（灵语）** → 切至底部「设置」→ 授权 Shizuku → 点击「Shizuku 设默认助理」与「一键开启无障碍」。
 3. **Android 13 – 17 受限设置提示**：如系统禁止侧载应用开启无障碍，点击「解锁受限设置」进入应用信息页 → 点右上角 `⋮` → 允许受限制的设置，再返回开启无障碍即可。
 4. **防杀保活建议**：在「设置 → 后台隐身与无障碍保活」中开启「后台隐藏卡片」「前台常驻保活服务」与「无障碍掉线自动守护」，并在电池设置中允许应用后台无限制运行。
